@@ -78,7 +78,7 @@ go run ./cmd/api
 
 ```bash
 cd backend && go run ./cmd/worker
-cd frontend && npm install && npm run dev
+cd frontend && npm ci && npm run dev
 ```
 
 Откройте `http://localhost:5173`, зарегистрируйте пользователя и работайте через UI. API доступен на `http://localhost:8080`; `GET /health` проверяет процесс, `GET /ready` — доступность PostgreSQL без раскрытия DSN или деталей ошибки.
@@ -159,27 +159,40 @@ Production build создаёт manifest, service worker и собственну
 
 Service worker кэширует только application shell и статические assets. `/api` работает в режиме network-only: приватные auth/financial responses не попадают в PWA cache. Полноценного offline sync нет. Без сети интерфейс показывает offline indicator, а mutation честно сообщает, что данные не сохранены.
 
-## Тесты
+## Tests and continuous integration
+
+The [engineering checks](.github/workflows/ci.yml) run on pull requests and pushes to `master`. The two jobs cover Go formatting, module integrity, vet, race-enabled unit tests, compilation, PostgreSQL, HTTP, lint, a production PWA build and a Chromium smoke test. Advisory checks remain visible but non-blocking while the existing findings are triaged. CI uses Go 1.27.5, Node 24.24.0 and PostgreSQL 16. Use the committed npm lockfile.
 
 ```bash
 cd backend
-go test ./...
+go vet -tags=integration,browser ./...
+go test -count=1 -cover ./...
 go build ./...
-
 cd ../frontend
+npm ci
 npm run lint
 npm run build
 ```
 
-Unit tests покрывают Argon2 verify/wrong password, expiry, email/timezone validation, финансовые расчёты, month boundary, today/yesterday parser, DST recurrence, export privacy и CSV escaping.
+### Database and browser tests
 
-Integration suite использует отдельную реальную PostgreSQL через `TEST_DATABASE_URL`, создаёт случайную schema, последовательно применяет все `.up.sql` и удаляет schema после теста:
+Use a **dedicated disposable PostgreSQL database**. The test role needs permission to create schemas. Each case applies all up migrations in its own random schema and verifies cleanup. The browser test builds into a temporary directory, starts the API on a random loopback port and uses only synthetic records. It checks the generated manifest, icons and worker file. Service workers are blocked during the browser flow, so offline behavior needs a separate check.
+
+Run from the repository root in Bash after installing frontend dependencies. Replace the sample connection string with your test database.
 
 ```bash
-TEST_DATABASE_URL='postgres://...' go test -tags=integration -v ./integration
+export TEST_DATABASE_URL='postgres://finance:finance@localhost:5432/finance_test?sslmode=disable'
+export REQUIRE_POSTGRES=1
+(cd backend && go test -tags=integration -count=1 -coverpkg=./internal/... -v ./integration)
+(cd frontend && npx --no-install playwright install --only-shell chromium)
+(cd backend && go test -tags=integration,browser -count=1 -timeout=5m -v -run '^TestBrowserLedger$' ./integration)
 ```
 
-Без переменной или доступной PostgreSQL suite делает explicit skip и не ломает unit tests. Сценарий дополнительно проверяет transfer balances/net worth/cash flow/delete/isolation/currency, budget timezone boundaries/projection, CSV confirm/duplicates/isolation, export→restore round trip/remap/repeat detection и recurring success/duplicate/failure history.
+PowerShell users can set `$env:TEST_DATABASE_URL` and `$env:REQUIRE_POSTGRES = '1'`. Quote the complete flags `'-tags=integration,browser'` and `'-coverpkg=./internal/...'`. Set `PLAYWRIGHT_CHANNEL=chrome` to use an installed Chrome instead of the bundled Chromium shell.
+
+Locally, omitting the database URL skips opt-in database tests. With `CI=true` or `REQUIRE_POSTGRES=1`, a missing URL fails the suite. A configured but unreachable server fails in either mode. The CI job also verifies that the named HTTP and browser tests actually passed. It runs a one-step migration rollback and reapplication only on its disposable service. The ordinary unit coverage report and the integration coverage across internal packages have different denominators.
+
+**AI disclosure.** OpenAI Codex implemented the initial CI workflow, refactored the integration harness and wrote the HTTP and browser checks from the owner's engineering brief. Review and independent reproduction by the owner are separate activities.
 
 ## Production deployment outline
 
