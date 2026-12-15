@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
 	"finance-tracker/backend/internal/exportdata"
 	"github.com/google/uuid"
@@ -73,7 +74,14 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 	accountMap := map[string]string{}
 	for _, item := range data.Accounts {
 		id := uuid.NewString()
-		_, err = tx.Exec(ctx, `INSERT INTO accounts(id,user_id,name,type,currency,opening_balance_minor,is_active) VALUES($1,$2,$3,$4,$5,$6,$7)`, id, userID, item.Name, item.Type, item.Currency, item.OpeningBalanceMinor, item.IsActive)
+		// Account creation is the opening date used by history and forecasting.
+		// Archives without a date retain the previous database default.
+		var openedAt *time.Time
+		if !item.CreatedAt.IsZero() {
+			openedAt = &item.CreatedAt
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO accounts(id,user_id,name,type,currency,opening_balance_minor,is_active,created_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE($8,now()))`, id, userID, item.Name, item.Type, item.Currency, item.OpeningBalanceMinor, item.IsActive, openedAt)
 		if err != nil {
 			return result, err
 		}
