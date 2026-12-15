@@ -192,7 +192,9 @@ PowerShell users can set `$env:TEST_DATABASE_URL` and `$env:REQUIRE_POSTGRES = '
 
 Locally, omitting the database URL skips opt-in database tests. With `CI=true` or `REQUIRE_POSTGRES=1`, a missing URL fails the suite. A configured but unreachable server fails in either mode. The CI job also verifies that the named HTTP and browser tests actually passed. It runs a one-step migration rollback and reapplication only on its disposable service. The ordinary unit coverage report and the integration coverage across internal packages have different denominators.
 
-**AI disclosure.** OpenAI Codex implemented the initial CI workflow, refactored the integration harness and wrote the HTTP and browser checks from the owner's engineering brief. Review and independent reproduction by the owner are separate activities.
+The [session tests](frontend/e2e/session.spec.ts) exercise a user switch in one tab. A delayed or failed first load must show no previous accounts. A session ending while a form is open must discard that draft. Responses from an earlier session must leave the new one intact. The browser also reloads a signed-in session and previews a synthetic JSON export. The tests control selected HTTP responses for timing and error cases. They do not establish synchronization across multiple tabs.
+
+**AI disclosure.** OpenAI Codex implemented the initial CI workflow, refactored the integration harness, isolated frontend session state and wrote the HTTP and browser checks from the owner's engineering brief. Review and independent reproduction by the owner are separate activities.
 
 ## Production deployment outline
 

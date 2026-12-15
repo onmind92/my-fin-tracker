@@ -1,21 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-
-async function register(page: Page, email: string) {
-  await button(page, 'Создать').click()
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Пароль').fill('synthetic password only')
-  await button(page, 'Создать аккаунт').click()
-}
-
-async function addAccount(page: Page, name: string, balance: string) {
-  await button(page, 'Новый счёт').click()
-  await page.getByLabel('Название').fill(name)
-  await page.getByLabel('Начальный баланс').fill(balance)
-  await page.locator('form').getByRole('button', { name: 'Создать счёт' }).click()
-  await expect(page.getByText(name, { exact: true })).toBeVisible()
-}
+import { expect, test } from '@playwright/test'
+import { addAccount, button, register } from './helpers'
 
 test('a synthetic ledger survives navigation and stays separate after logout', async ({ page }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.abort())
