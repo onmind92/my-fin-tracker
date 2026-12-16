@@ -42,8 +42,21 @@ export function useLanguage() {
 export const locale = () => (language === 'ru' ? 'ru-RU' : 'en-GB')
 
 const english = {
+  'Личные финансы': 'Personal finance',
+  'Часовой пояс IANA': 'IANA time zone',
+  'Резервная копия JSON': 'JSON backup',
+  'Операции в CSV': 'Transactions CSV',
+  'Импорт и восстановление': 'Import / Restore',
+  'Импорт операций из CSV': 'CSV transactions',
+  'Восстановление из JSON': 'Restore JSON backup',
+  'Архив': 'Archive',
+  'Новая': 'New',
+  'Возможный дубль': 'Possible duplicate',
+  'Ошибка': 'Invalid',
+  'Шаблоны': 'Templates',
+  'Сумма': 'Amount',
   'Нет соединения': 'Offline',
-  'Статические файлы доступны offline, но для безопасной проверки сессии и финансовых данных требуется сеть.':
+  'Интерфейс доступен без сети. Для проверки сессии и загрузки финансовых данных подключитесь к интернету.':
     'The app shell is available offline. Reconnect to verify your session and load financial data.',
   'Операция обновлена': 'Transaction updated',
   'Операция добавлена': 'Transaction added',
@@ -82,9 +95,9 @@ const english = {
   Бюджеты: 'Budgets',
   'Месячные лимиты по категориям': 'Monthly limits by category',
   Импорт: 'Import',
-  'CSV и восстановление backup': 'CSV import and backup recovery',
+  'Импорт CSV и восстановление данных': 'CSV import and backup recovery',
   Настройки: 'Settings',
-  'Аккаунт, timezone и экспорт данных': 'Profile, time zone and data export',
+  'Аккаунт, часовой пояс и экспорт данных': 'Profile, time zone and data export',
   Финансы: 'Finances',
   'личный трекер': 'personal tracker',
   Отклонения: 'Alerts',
@@ -168,7 +181,7 @@ const english = {
   'Не удалось сохранить': 'Could not save changes',
   'Изменить регулярную': 'Edit schedule',
   'Новая регулярная операция': 'New recurring transaction',
-  'Worker создаст обычные операции по расписанию': 'The worker posts transactions on this schedule',
+  'Операции создаются автоматически по расписанию': 'The worker posts transactions on this schedule',
   Расход: 'Expense',
   Доход: 'Income',
   'Сумма, ₽': 'Amount, RUB',
@@ -332,18 +345,18 @@ const english = {
   'последние 8': 'latest 8',
   'Не удалось обработать файл': 'Could not process file',
   'Импортировано операций:': 'Transactions imported:',
-  'Backup импортирован': 'Backup imported',
-  'Preview не изменяет данные. Поддерживаются comma/semicolon и UTF-8 BOM.':
+  'Резервная копия импортирована': 'Backup imported',
+  'Предпросмотр не меняет данные. Поддерживаются запятая, точка с запятой и UTF-8 с BOM.':
     'Preview leaves your data intact. Comma and semicolon separators and UTF-8 BOM are supported.',
   'Выбрать CSV': 'Choose CSV',
   'Проверить строки': 'Check rows',
   'Ошибки в файле (': 'File errors (',
   'Импортировать выбранные (': 'Import selected (',
-  'Merge с remap ID. Существующие данные не удаляются.':
+  'При импорте записи получат новые идентификаторы. Существующие данные сохранятся.':
     'Imported records receive new IDs. Existing records stay in place.',
-  'Выбрать backup JSON': 'Choose JSON backup',
-  'Этот archive уже импортировался.': 'This archive has already been imported.',
-  'Подтвердить import/merge': 'Confirm merge',
+  'Выбрать копию JSON': 'Choose JSON backup',
+  'Этот архив уже импортировали.': 'This archive has already been imported.',
+  'Подтвердить объединение': 'Confirm merge',
   'Добавьте первую цель': 'Add your first goal',
   'Следите за общим капиталом или копите конкретную сумму вручную либо на отдельном счёте.':
     'Track total net worth or save a specific amount manually or in a dedicated account.',
@@ -359,15 +372,15 @@ const english = {
   'Последние выполнения': 'Recent runs',
   'Выполнений пока нет': 'No runs yet',
   'Регулярных операций пока нет': 'No recurring transactions yet',
-  'Добавьте аренду, подписку или зарплату — worker будет создавать операции без дублей.':
+  'Добавьте аренду, подписку или зарплату. Каждая операция будет проведена один раз.':
     'Schedule rent, subscriptions or salary payments. Each occurrence posts once.',
   'Настройки сохранены': 'Settings saved',
   'Экспорт подготовлен': 'Export ready',
   Аккаунт: 'Profile',
-  'Email и календарная timezone': 'Email and calendar time zone',
+  'Электронная почта и часовой пояс': 'Email and calendar time zone',
   Имя: 'Name',
   'Управление данными': 'Manage data',
-  'Export содержит только данные текущего пользователя': 'Exports include only your own records',
+  'Экспорт включает только ваши данные': 'Exports include only your own records',
   'Установка на iPhone': 'Install on iPhone',
   'Откройте приложение в Safari, нажмите «Поделиться» → «На экран Домой». Приложение откроется в standalone-режиме.':
     'In Safari, choose Share and then Add to Home Screen to open the app in standalone mode.',

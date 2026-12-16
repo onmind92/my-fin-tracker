@@ -68,12 +68,12 @@ test('a restored session can download and preview its own synthetic archive', as
   await expect(page.getByText('First user only', { exact: true })).toBeVisible()
   await button(page, 'Ещё').click()
   const pending = page.waitForEvent('download')
-  await button(page, 'JSON backup').click()
+  await button(page, 'Резервная копия JSON').click()
   const archive = await pending
   expect(archive.suggestedFilename()).toBe('finance-backup.json')
-  await button(page, 'Import / Restore').click()
-  await page.getByLabel('Выбрать backup JSON').setInputFiles(await archive.path())
-  await expect(button(page, 'Подтвердить import/merge')).toBeEnabled()
+  await button(page, 'Импорт и восстановление').click()
+  await page.getByLabel('Выбрать копию JSON').setInputFiles(await archive.path())
+  await expect(button(page, 'Подтвердить объединение')).toBeEnabled()
 })
 
 test('two tabs can both write and logout clears both workspaces', async ({ page, context }) => {

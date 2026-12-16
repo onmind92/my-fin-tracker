@@ -278,8 +278,8 @@ export function SessionWorkspace({
     accounts: [t('Счета'), t('Все ваши деньги в одном месте')],
     transactions: [t('Операции'), t('Операции и переводы между счетами')],
     budgets: [t('Бюджеты'), t('Месячные лимиты по категориям')],
-    data: [t('Импорт'), t('CSV и восстановление backup')],
-    settings: [t('Настройки'), t('Аккаунт, timezone и экспорт данных')],
+    data: [t('Импорт'), t('Импорт CSV и восстановление данных')],
+    settings: [t('Настройки'), t('Аккаунт, часовой пояс и экспорт данных')],
   }
 
   return (
@@ -369,7 +369,7 @@ export function SessionWorkspace({
           <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
-                Personal finance
+                {t('Личные финансы')}
               </p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{titles[page][0]}</h1>
               <p className="mt-1 text-sm text-slate-500">{titles[page][1]}</p>

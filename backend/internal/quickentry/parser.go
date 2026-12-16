@@ -88,7 +88,7 @@ func Parse(text string, catalog Catalog, now time.Time) Result {
 	if result.Transaction.CategoryID == nil {
 		result.Unresolved = append(result.Unresolved, "category")
 	}
-	if containsWord(clean, []string{"вчера", "yesterday"}) {
+	if strings.Contains(clean, "вчера") || containsWord(clean, []string{"yesterday"}) {
 		value := now.AddDate(0, 0, -1)
 		result.Transaction.OccurredAt = &value
 	}
@@ -98,10 +98,10 @@ func Parse(text string, catalog Catalog, now time.Time) Result {
 		}
 		name := normalize(account.Name)
 		matched := name != "" && strings.Contains(clean, name)
-		if !matched && containsWord(clean, []string{"карта", "card"}) && account.Type == "card" {
+		if !matched && (strings.Contains(clean, "карта") || containsWord(clean, []string{"card"})) && account.Type == "card" {
 			matched = true
 		}
-		if !matched && containsWord(clean, []string{"наличные", "cash"}) && account.Type == "cash" {
+		if !matched && (strings.Contains(clean, "наличные") || containsWord(clean, []string{"cash"})) && account.Type == "cash" {
 			matched = true
 		}
 		if matched {
@@ -112,12 +112,15 @@ func Parse(text string, catalog Catalog, now time.Time) Result {
 		}
 	}
 	description := amountPattern.ReplaceAllString(clean, " ")
-	description = strings.Join(strings.Fields(description), " ")
-	for _, word := range []string{"вчера", "yesterday"} {
-		description = strings.ReplaceAll(" "+description+" ", " "+word+" ", " ")
+	description = strings.ReplaceAll(description, "вчера", "")
+	words := strings.Fields(description)
+	kept := words[:0]
+	for _, word := range words {
+		if strings.Trim(word, ".,") != "yesterday" {
+			kept = append(kept, word)
+		}
 	}
-	description = strings.TrimSpace(strings.Join(strings.Fields(description), " "))
-	result.Transaction.Description = description
+	result.Transaction.Description = strings.Join(kept, " ")
 	if len(result.Unresolved) == 0 {
 		result.Confidence = "high"
 	}
@@ -139,7 +142,7 @@ func containsWord(text string, words []string) bool {
 	fields := strings.Fields(text)
 	for _, field := range fields {
 		for _, word := range words {
-			if field == word {
+			if strings.Trim(field, ".,") == word {
 				return true
 			}
 		}

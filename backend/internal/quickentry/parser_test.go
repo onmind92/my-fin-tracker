@@ -14,6 +14,8 @@ func TestParserExamples(t *testing.T) {
 		yesterday            bool
 	}{
 		{"Coffee 350.50", "expense", "Food", 35050, false},
+		{"taxi, 740 yesterday.", "expense", "Transport", 74000, true},
+		{"такси 740 вчера.", "expense", "Transport", 74000, true},
 		{"taxi 740 yesterday", "expense", "Transport", 74000, true},
 		{"salary 50000", "income", "Salary", 5000000, false},
 		{"кофе 350", "expense", "Food", 35000, false},
