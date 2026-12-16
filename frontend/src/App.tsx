@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, BarChart3, CalendarClock, CreditCard, Flag, Landmark, LayoutDashboard, List, PiggyBank, Plus, RefreshCw, Settings, TrendingUp, Upload, WalletCards, WifiOff, X } from 'lucide-react'
 import { api,setCSRFToken,setUnauthorizedHandler } from './api/client'
 import type { Account, Budget, BudgetInput, Category, Dashboard, Goal, GoalInput, NetWorthPoint, RecurringInput, RecurringTransaction, TemplateInput, Transaction, TransactionInput, TransactionTemplate, TransactionType, Transfer, TransferInput, User } from './api/types'
@@ -22,10 +22,78 @@ const NetWorthChart=lazy(()=>import('./components/NetWorthChart').then((module)=
 
 type Page = 'dashboard' | 'goals' | 'analytics' | 'recurring' | 'accounts' | 'transactions'|'budgets'|'data'|'settings'
 
+const sessionEvent = 'finance:session-change'
+
+// Only a change signal crosses tabs. Keep credentials and user data in memory.
+function signalSessionChange() {
+  try {
+    localStorage.setItem(sessionEvent, crypto.randomUUID())
+  } catch {
+    // Storage may be disabled. Requests still carry the current session token.
+  }
+}
+
 export default function App() {
-  const [user,setUser]=useState<User|null>(null)
-  const [authLoading,setAuthLoading]=useState(true)
-  const [online,setOnline]=useState(navigator.onLine)
+  const [user, setUser] = useState<User | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [online, setOnline] = useState(navigator.onLine)
+  const restoration = useRef<ReturnType<typeof api.me> | null>(null)
+
+  const endSession = useCallback(() => {
+    setCSRFToken('')
+    setUser(null)
+    history.replaceState({}, '', '/login')
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    setUnauthorizedHandler(endSession)
+    const onSessionChange = (event: StorageEvent) => {
+      if (event.key === sessionEvent) endSession()
+    }
+    window.addEventListener('storage', onSessionChange)
+    // Share restoration across Strict Mode's effect replay.
+    restoration.current ??= api.me()
+    void restoration.current.then(response => {
+      if (!active) return
+      setCSRFToken(response.csrf_token)
+      setUser(response.user)
+      if (location.pathname === '/login' || location.pathname === '/register') {
+        history.replaceState({}, '', '/')
+      }
+    }).catch(() => {
+      if (active) setUser(null)
+    }).finally(() => {
+      if (active) {
+        restoration.current = null
+        setAuthLoading(false)
+      }
+    })
+    const updateOnline = () => setOnline(navigator.onLine)
+    window.addEventListener('online', updateOnline)
+    window.addEventListener('offline', updateOnline)
+    return () => {
+      active = false
+      window.removeEventListener('storage', onSessionChange)
+      setUnauthorizedHandler(() => {})
+      window.removeEventListener('online', updateOnline)
+      window.removeEventListener('offline', updateOnline)
+    }
+  }, [endSession])
+
+  if (authLoading) return <div className="grid min-h-[100dvh] place-items-center bg-canvas"><div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-700"/></div>
+  if (!user && !online) return <main className="grid min-h-[100dvh] place-items-center bg-canvas px-5 text-center"><div><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-100 text-amber-700"><WifiOff/></div><h1 className="mt-4 text-xl font-bold">Нет соединения</h1><p className="mt-2 max-w-sm text-sm text-slate-500">Статические файлы доступны offline, но для безопасной проверки сессии и финансовых данных требуется сеть.</p></div></main>
+  if (!user) return <AuthScreen onAuthenticated={next => { signalSessionChange(); setUser(next) }}/>
+  return <SessionWorkspace key={user.id} initialUser={user} online={online} endSession={endSession}/>
+}
+
+// Unmounting this subtree discards the ledger, modal drafts and keyboard shortcuts together.
+function SessionWorkspace({ initialUser, online, endSession }: {
+  initialUser: User
+  online: boolean
+  endSession: () => void
+}) {
+  const [user, setUser] = useState(initialUser)
   const [page, setPage] = useState<Page>('dashboard')
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
   const [accounts, setAccounts] = useState<Account[]>([])
@@ -50,8 +118,6 @@ export default function App() {
   const [transferOpen,setTransferOpen]=useState(false)
   const [editingRecurring,setEditingRecurring]=useState<RecurringTransaction|undefined>()
   const [toast,setToast]=useState('')
-
-  useEffect(()=>{const unauthenticated=()=>{setUser(null);setCSRFToken('');history.replaceState({},'','/login')};setUnauthorizedHandler(unauthenticated);void api.me().then((response)=>{setCSRFToken(response.csrf_token);setUser(response.user);if(window.location.pathname==='/login'||window.location.pathname==='/register')history.replaceState({},'','/')}).catch(()=>setUser(null)).finally(()=>setAuthLoading(false));const onlineHandler=()=>setOnline(true);const offlineHandler=()=>setOnline(false);window.addEventListener('online',onlineHandler);window.addEventListener('offline',offlineHandler);return()=>{window.removeEventListener('online',onlineHandler);window.removeEventListener('offline',offlineHandler)}},[])
 
   const notify=(message:string)=>{setToast(message);window.setTimeout(()=>setToast(''),2600)}
   const recentCategories=useMemo(()=>{const seen=new Set<string>();const result:Category[]=[];for(const transaction of transactions){if(!transaction.category_id||seen.has(transaction.category_id))continue;const category=categories.find((item)=>item.id===transaction.category_id);if(category){seen.add(category.id);result.push(category)}}return result},[transactions,categories])
@@ -90,15 +156,19 @@ export default function App() {
   function editRecurring(item:RecurringTransaction){setEditingRecurring(item);setRecurringOpen(true)}
   async function saveRecurring(input:RecurringInput){if(editingRecurring)await api.updateRecurring(editingRecurring.id,input);else await api.createRecurring(input);setRecurringOpen(false);setEditingRecurring(undefined);notify(editingRecurring?'Расписание обновлено':'Регулярная операция создана');await load()}
   async function toggleRecurring(item:RecurringTransaction){if(item.is_active){await api.disableRecurring(item.id)}else{const input:RecurringInput={transaction_type:item.transaction_type,amount_minor:item.amount_minor,account_id:item.account_id,category_id:item.category_id,description:item.description,frequency:item.frequency,interval:item.interval,start_date:item.start_date.slice(0,10),local_time:item.local_time,end_date:item.end_date?.slice(0,10),is_active:true};await api.updateRecurring(item.id,input)}notify(item.is_active?'Расписание приостановлено':'Расписание возобновлено');await load()}
-  async function logout(){await api.logout();setCSRFToken('');setUser(null);history.replaceState({},'','/login')}
+  async function logout() {
+    try {
+      await api.logout()
+      signalSessionChange()
+      endSession()
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Не удалось выйти')
+    }
+  }
 
   const titles: Record<Page, [string, string]> = {
     dashboard: ['Обзор', 'Ваши финансы сегодня'], goals: ['Цели', 'Двигайтесь к важному в понятном темпе'], analytics: ['Аналитика', 'История и прозрачная проекция капитала'], recurring:['Регулярные','Автоматические операции по расписанию'], accounts: ['Счета', 'Все ваши деньги в одном месте'], transactions: ['Операции', 'Операции и переводы между счетами'],budgets:['Бюджеты','Месячные лимиты по категориям'],data:['Импорт','CSV и восстановление backup'],settings:['Настройки','Аккаунт, timezone и экспорт данных'],
   }
-
-  if(authLoading)return <div className="grid min-h-[100dvh] place-items-center bg-canvas"><div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-700"/></div>
-  if(!user&&!online)return <main className="grid min-h-[100dvh] place-items-center bg-canvas px-5 text-center"><div><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-100 text-amber-700"><WifiOff/></div><h1 className="mt-4 text-xl font-bold">Нет соединения</h1><p className="mt-2 max-w-sm text-sm text-slate-500">Статические файлы доступны offline, но для безопасной проверки сессии и финансовых данных требуется сеть.</p></div></main>
-  if(!user)return <AuthScreen onAuthenticated={(nextUser)=>{setUser(nextUser);setAuthLoading(false)}}/>
 
   return <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
     <aside className="safe-bottom fixed bottom-0 z-40 flex w-full border-t border-slate-200 bg-white px-2 py-2 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:border-r lg:border-t-0 lg:px-5 lg:py-7">

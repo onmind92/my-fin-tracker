@@ -1,25 +1,46 @@
 import type { Account, AccountType, AuthResponse, Budget, BudgetInput, CashFlowPoint, Category, CategoryExpense, CSVMapping, CSVPreview, Dashboard, Forecast, Goal, GoalInput, NetWorthPoint, QuickParseResult, RecurringExecution, RecurringInput, RecurringTransaction, RestorePreview, TemplateInput, Transaction, TransactionInput, TransactionTemplate, Transfer, TransferInput, User } from './types'
 
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080'
-let csrfToken=''
-let unauthorizedHandler:()=>void=()=>{}
-export const setCSRFToken=(value:string)=>{csrfToken=value}
-export const setUnauthorizedHandler=(handler:()=>void)=>{unauthorizedHandler=handler}
-async function upload<T>(path:string,file:File):Promise<T>{const response=await fetch(`${BASE}${path}`,{method:'POST',credentials:'include',headers:{'Content-Type':file.type||'application/octet-stream','X-CSRF-Token':csrfToken},body:file});if(response.status===401)unauthorizedHandler();if(!response.ok){const payload=await response.json().catch(()=>({error:'Не удалось загрузить файл'}));throw new Error(payload.error)};return response.json() as Promise<T>}
+const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
+let session = { csrfToken: '' }
+let unauthorizedHandler: () => void = () => {}
+export const setCSRFToken = (csrfToken: string) => { session = { csrfToken } }
+export const setUnauthorizedHandler = (handler: () => void) => { unauthorizedHandler = handler }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+// A response belongs to the session that sent the request, even if another
+// user has signed in by the time the headers or body arrive.
+async function send<T>(path: string, options: RequestInit, read: (response: Response) => Promise<T>): Promise<T> {
+  const owner = session
+  const headers = new Headers(options.headers)
+  if (owner.csrfToken) {
+    headers.set('X-CSRF-Token', owner.csrfToken)
+  }
   const response = await fetch(`${BASE}${path}`, {
     ...options,
-    credentials:'include',
-    headers: { 'Content-Type': 'application/json',...(options?.method&&options.method!=='GET'&&csrfToken?{'X-CSRF-Token':csrfToken}:{}), ...options?.headers },
-  }).catch(()=>{throw new Error('Нет соединения. Изменения не сохранены.')})
-  if(response.status===401){unauthorizedHandler()}
+    credentials: 'include',
+    headers,
+  }).catch(() => { throw new Error('Нет соединения. Изменения не сохранены.') })
+  if (session !== owner) throw new DOMException('Session changed', 'AbortError')
+  if (response.status === 401) unauthorizedHandler()
   if (!response.ok) {
     const payload = await response.json().catch(() => ({ error: 'Не удалось выполнить запрос' }))
     throw new Error(payload.error || `HTTP ${response.status}`)
   }
   if (response.status === 204) return undefined as T
-  return response.json() as Promise<T>
+  const result = await read(response)
+  if (session !== owner) throw new DOMException('Session changed', 'AbortError')
+  return result
+}
+
+function request<T>(path: string, options?: RequestInit): Promise<T> {
+  return send<T>(path, { ...options, headers: { 'Content-Type': 'application/json', ...options?.headers } }, response => response.json())
+}
+
+function upload<T>(path: string, file: File): Promise<T> {
+  return send<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  }, response => response.json())
 }
 
 export const api = {
@@ -68,5 +89,6 @@ export const api = {
   csvConfirm:(token:string,mapping:CSVMapping,row_indexes:number[])=>request<{imported:number}>('/api/v1/import/csv/confirm',{method:'POST',body:JSON.stringify({token,mapping,row_indexes})}),
   restoreUpload:(file:File)=>upload<RestorePreview>('/api/v1/restore/json/preview',file),
   restoreConfirm:(token:string)=>request<Record<string,number>>('/api/v1/restore/json/confirm',{method:'POST',body:JSON.stringify({token})}),
-  downloadExport:async(path:'json'|'transactions.csv')=>{const response=await fetch(`${BASE}/api/v1/export/${path}`,{credentials:'include'});if(response.status===401){unauthorizedHandler();throw new Error('Сессия истекла')};if(!response.ok)throw new Error('Не удалось подготовить экспорт');return response.blob()},
+  downloadExport: (path: 'json' | 'transactions.csv') =>
+    send('/api/v1/export/' + path, {}, response => response.blob()),
 }
