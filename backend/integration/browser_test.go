@@ -26,6 +26,10 @@ func TestBrowserLedger(t *testing.T) {
 	runBrowserScript(t, frontend, "", "build", "--outDir", dist)
 	checkPWA(t, dist)
 	for _, spec := range specs {
+		if filepath.Base(spec) == "demo.spec.ts" {
+			// cmd/demo runs this spec against its own seeded API.
+			continue
+		}
 		t.Run(filepath.Base(spec), func(t *testing.T) {
 			mux := http.NewServeMux()
 			srv := httptest.NewUnstartedServer(mux)

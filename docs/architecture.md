@@ -1,0 +1,129 @@
+# Architecture and data model
+
+One Go module builds separate API, worker, migration and demo commands. The first two share PostgreSQL. Keeping account rules and background postings in the same module lets both use the same transaction boundaries and calendar logic.
+
+```mermaid
+flowchart LR
+    UI["React + TypeScript PWA"] -->|JSON and files| API["Go API / chi"]
+    API --> Auth["Session and CSRF checks"]
+    Auth --> Store["Store / pgx"]
+    API --> Store
+    API --> Preview["In-memory previews"]
+    Worker["Go worker"] --> Rules["Local calendar rules"]
+    Worker --> Store
+    Store --> DB[("PostgreSQL 16")]
+    Migrate["Migration command"] --> DB
+    Prom["Prometheus"] -.->|scrape| API
+    Prom -.->|scrape| Worker
+```
+
+## Code map
+
+| Concern | Entry point | Responsibility |
+| --- | --- | --- |
+| Browser session | [App](../frontend/src/App.tsx) | Restore a session and reset the authenticated workspace on identity changes |
+| Screen coordination | [SessionWorkspace](../frontend/src/SessionWorkspace.tsx) | Navigation, actions, dialogs and page composition |
+| Read state | [useLedger](../frontend/src/hooks/useLedger.ts) | Collect API results and publish the latest complete refresh |
+| Transport | [HTTP router](../backend/internal/httpapi/server.go) | Middleware and route registration with handlers grouped by resource |
+| Persistence | [Store](../backend/internal/store) | Parameterized SQL, ownership checks and atomic writes |
+| Scheduling | [Recurring store](../backend/internal/store/recurring.go) | Lock due schedules, build a local plan and record outcomes |
+| Disposable runs | [Demo](../backend/cmd/demo/main.go) and [sandbox database](../backend/internal/sandboxdb/schema.go) | Serve a same-origin build and isolate each run in a fresh schema |
+
+A user may choose 1M and then 3M before the first response arrives. The hook assigns each refresh an increasing number. Only the current number can publish results, errors or loading state. The earlier HTTP requests can still finish. This preserves the latest choice but still downloads all ten resources when the range changes. The UI shows up to 100 recent transactions. A complete UI refresh spans separate HTTP requests and can observe concurrent writes between reads.
+
+## Relational model
+
+The diagram shows selected keys. See [the SQL migrations](../backend/migrations) for full columns, checks, deletion rules and indexes. A circle marks an optional relationship. Categories with no owner belong to the shared catalog.
+
+```mermaid
+erDiagram
+    users ||--o{ accounts : owns
+    users |o--o{ categories : defines
+    users ||--o{ sessions : opens
+    users ||--o{ transactions : posts
+    users ||--o{ transfers : moves
+    users ||--o{ goals : sets
+    users ||--o{ budgets : plans
+    users ||--o{ transaction_templates : saves
+    users ||--o{ recurring_transactions : schedules
+    users ||--o{ recurring_executions : records
+    users ||--o{ restore_imports : restores
+    users ||--o{ csv_receipts : confirms
+    accounts ||--o{ transactions : holds
+    accounts ||--o{ transfers : source
+    accounts ||--o{ transfers : destination
+    accounts |o--o{ goals : tracks
+    accounts |o--o{ transaction_templates : defaults
+    accounts ||--o{ recurring_transactions : funds
+    categories |o--o{ transactions : groups
+    categories ||--o{ budgets : limits
+    categories |o--o{ transaction_templates : suggests
+    categories |o--o{ recurring_transactions : classifies
+    recurring_transactions |o--o{ transactions : generates
+    recurring_transactions ||--o{ recurring_executions : logs
+    transactions |o--o{ recurring_executions : links
+    transfers {
+        uuid id PK
+        uuid from_account_id FK
+        uuid to_account_id FK
+        bigint amount_minor
+    }
+    transactions {
+        uuid id PK
+        uuid account_id FK
+        uuid category_id FK
+        uuid recurring_transaction_id FK
+        bigint amount_minor
+    }
+    csv_receipts {
+        uuid user_id PK, FK
+        uuid upload_id PK
+        bytea selection_hash
+    }
+```
+
+Foreign keys check that references exist. Store queries also scope records to the authenticated user. For example, a transfer needs two distinct active accounts owned by that user with equal currency. An opaque session cookie identifies the user. PostgreSQL stores the SHA-256 digest of the session secret. Passwords use salted Argon2id. The API derives a stable per-session CSRF token with HMAC-SHA-256 so one tab can reload without invalidating the other tab's writes.
+
+## How to check the arithmetic
+
+Amounts are integer kopecks. A RUB 1.10 posting adds 110 units exactly. For each account at a cutoff, start with the opening balance, add income and incoming transfers, then subtract expenses and outgoing transfers. A transfer of amount `x` contributes `−x + x = 0` across both accounts. Counting either leg as income or spending would distort the dashboard. A goal linked to one account can still change.
+
+The demo's six closed months contribute 15,000, 14,000, 13,000, 12,000, 11,000 and 10,000 RUB. Their mean is 75,000 / 6 = 12,500 RUB. The current month contributes 3,000 RUB to the balance and stays out of that mean. The six-month projection is 93,000 + 6 × 12,500 = 168,000 RUB. This assumes a constant monthly surplus. The example has a downward trend, which illustrates how the assumption can overstate future growth. The projection has no learned parameters or uncertainty estimate.
+
+## Recurring writes
+
+A schedule stores local time and uses the owner's IANA time zone. The worker locks due rows with `FOR UPDATE SKIP LOCKED`. It computes dates in local calendar time and stores instants in UTC. A partial unique index on `(recurring_transaction_id, scheduled_for)` and conflict handling guard against posting the same scheduled instant twice.
+
+Edits lock the same schedule. After a successful posting, the revised rule starts on the first matching local date strictly after the last posted day. A change to the clock time cannot repeat a completed day. Unprocessed dates after that boundary remain eligible for catch-up. Existing duplicates are left untouched.
+
+## Import and recovery boundaries
+
+```mermaid
+sequenceDiagram
+    participant UI as Browser
+    participant API as Go API
+    participant DB as PostgreSQL
+    UI->>API: Upload CSV
+    API-->>UI: Headers, sample and token
+    UI->>API: Submit token and mapping
+    API->>DB: Check references and possible duplicates
+    API-->>UI: Classified rows and replacement token
+    UI->>API: Confirm token, mapping and row indexes
+    API->>DB: Check receipt and commit selected rows atomically
+    alt First successful selection
+        DB-->>API: New receipt and imported count
+    else Same selection retried
+        DB-->>API: Stored count
+    else Different selection on confirmed upload
+        DB-->>API: Conflict
+    end
+    API-->>UI: Count or error
+```
+
+A preview expires after 15 minutes or process restart. Receipts persist per owner and upload. The duplicate heuristic cannot guarantee that two similar purchases are the same event. A separate upload allows an intentional repeat.
+
+JSON restore validates source ownership, canonical identifiers, links and category types during preview and again inside the transaction. It remaps private IDs to the destination user. Shared categories must match the installed catalog by ID, name and type. A unique owner and archive pair guards against replay. Database disaster recovery uses separate [backup procedures](operations.md).
+
+## Research boundary
+
+A future anomaly study should start offline with a versioned generator, fixed seeds and labels kept outside model inputs. Split by time before fitting transformations. Compare a robust statistical baseline with a learned method using the same held-out examples. Record false positives alongside precision and recall. The demo is a small arithmetic fixture and cannot establish detection quality. The experiment must use synthetic data only and needs no application database credentials.

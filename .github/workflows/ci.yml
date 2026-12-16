@@ -116,3 +116,5 @@ jobs:
         run: |
           go test -tags=integration,browser -count=1 -timeout=5m -v -run '^TestBrowserLedger$' ./integration | tee "$RUNNER_TEMP/browser.log"
           grep -q '^--- PASS: TestBrowserLedger ' "$RUNNER_TEMP/browser.log"
+          go test -tags=integration,browser -count=1 -timeout=5m -v -run '^TestDemoBrowser$' ./cmd/demo | tee "$RUNNER_TEMP/demo.log"
+          grep -q '^--- PASS: TestDemoBrowser ' "$RUNNER_TEMP/demo.log"

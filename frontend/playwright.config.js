@@ -8,6 +8,7 @@ if (!baseURL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL)) {
 export default defineConfig({
   testDir: './e2e',
   workers: 1,
+  metadata: { captureDemo: process.env.CAPTURE_DEMO === '1' },
   forbidOnly: true,
   timeout: 45_000,
   expect: { timeout: 10_000 },
