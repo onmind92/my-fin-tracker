@@ -1,6 +1,6 @@
 import type { Account, AccountType, AuthResponse, Budget, BudgetInput, CashFlowPoint, Category, CategoryExpense, CSVMapping, CSVPreview, Dashboard, Forecast, Goal, GoalInput, NetWorthPoint, QuickParseResult, RecurringExecution, RecurringInput, RecurringTransaction, RestorePreview, TemplateInput, Transaction, TransactionInput, TransactionTemplate, Transfer, TransferInput, User } from './types'
 
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080'
+const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
 let session = { csrfToken: '' }
 let unauthorizedHandler: () => void = () => {}
 export const setCSRFToken = (csrfToken: string) => { session = { csrfToken } }
@@ -11,7 +11,7 @@ export const setUnauthorizedHandler = (handler: () => void) => { unauthorizedHan
 async function send<T>(path: string, options: RequestInit, read: (response: Response) => Promise<T>): Promise<T> {
   const owner = session
   const headers = new Headers(options.headers)
-  if (options.method && options.method !== 'GET' && owner.csrfToken) {
+  if (owner.csrfToken) {
     headers.set('X-CSRF-Token', owner.csrfToken)
   }
   const response = await fetch(`${BASE}${path}`, {

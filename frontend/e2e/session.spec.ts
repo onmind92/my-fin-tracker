@@ -75,3 +75,24 @@ test('a restored session can download and preview its own synthetic archive', as
   await page.getByLabel('Выбрать backup JSON').setInputFiles(await archive.path())
   await expect(button(page, 'Подтвердить import/merge')).toBeEnabled()
 })
+
+test('two tabs can both write and logout clears both workspaces', async ({ page, context }) => {
+  await openLedger(page, 'shared-tabs')
+  const other = await context.newPage()
+  await other.route('https://fonts.googleapis.com/**', route => route.abort())
+  await other.goto('/')
+  await expect(other.getByText('First user only', { exact: true })).toBeVisible()
+  await addAccount(page, 'From first tab', '5')
+  await button(other, 'Счета').click()
+  await addAccount(other, 'From second tab', '7')
+  await expect(other.getByText('From first tab', { exact: true })).toBeVisible()
+  await button(page, 'Новый счёт').click()
+  await page.getByLabel('Название').fill('Private draft')
+  await button(other, 'Ещё').click()
+  await button(other, 'Выйти').click()
+  for (const tab of [page, other]) {
+    await expect(tab.getByLabel('Пароль')).toBeVisible()
+    await expect(tab.getByText('First user only')).toHaveCount(0)
+    await expect(tab.getByPlaceholder('Основная карта')).toHaveCount(0)
+  }
+})

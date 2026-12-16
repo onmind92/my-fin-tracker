@@ -22,6 +22,17 @@ const NetWorthChart=lazy(()=>import('./components/NetWorthChart').then((module)=
 
 type Page = 'dashboard' | 'goals' | 'analytics' | 'recurring' | 'accounts' | 'transactions'|'budgets'|'data'|'settings'
 
+const sessionEvent = 'finance:session-change'
+
+// Only a change signal crosses tabs. Keep credentials and user data in memory.
+function signalSessionChange() {
+  try {
+    localStorage.setItem(sessionEvent, crypto.randomUUID())
+  } catch {
+    // Storage may be disabled. Requests still carry the current session token.
+  }
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
@@ -37,7 +48,11 @@ export default function App() {
   useEffect(() => {
     let active = true
     setUnauthorizedHandler(endSession)
-    // GET /auth/me rotates the token. Share the request across Strict Mode's effect replay.
+    const onSessionChange = (event: StorageEvent) => {
+      if (event.key === sessionEvent) endSession()
+    }
+    window.addEventListener('storage', onSessionChange)
+    // Share restoration across Strict Mode's effect replay.
     restoration.current ??= api.me()
     void restoration.current.then(response => {
       if (!active) return
@@ -59,6 +74,7 @@ export default function App() {
     window.addEventListener('offline', updateOnline)
     return () => {
       active = false
+      window.removeEventListener('storage', onSessionChange)
       setUnauthorizedHandler(() => {})
       window.removeEventListener('online', updateOnline)
       window.removeEventListener('offline', updateOnline)
@@ -67,7 +83,7 @@ export default function App() {
 
   if (authLoading) return <div className="grid min-h-[100dvh] place-items-center bg-canvas"><div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-700"/></div>
   if (!user && !online) return <main className="grid min-h-[100dvh] place-items-center bg-canvas px-5 text-center"><div><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-100 text-amber-700"><WifiOff/></div><h1 className="mt-4 text-xl font-bold">Нет соединения</h1><p className="mt-2 max-w-sm text-sm text-slate-500">Статические файлы доступны offline, но для безопасной проверки сессии и финансовых данных требуется сеть.</p></div></main>
-  if (!user) return <AuthScreen onAuthenticated={setUser}/>
+  if (!user) return <AuthScreen onAuthenticated={next => { signalSessionChange(); setUser(next) }}/>
   return <SessionWorkspace key={user.id} initialUser={user} online={online} endSession={endSession}/>
 }
 
@@ -143,6 +159,7 @@ function SessionWorkspace({ initialUser, online, endSession }: {
   async function logout() {
     try {
       await api.logout()
+      signalSessionChange()
       endSession()
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Не удалось выйти')

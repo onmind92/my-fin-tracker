@@ -70,12 +70,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	session := currentAuth(r)
-	csrf, err := s.auth.RotateCSRF(r.Context(), session.SessionID)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, authResponse{User: session.User, CSRFToken: csrf})
+	writeJSON(w, http.StatusOK, authResponse{User: session.User, CSRFToken: session.CSRFToken})
 }
 func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
 	var input struct {
@@ -134,6 +129,11 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 func (s *Server) csrfProtection(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+			// Reject a stale tab's read if the shared cookie has switched accounts.
+			if token := r.Header.Get("X-CSRF-Token"); token != "" && s.auth.VerifyCSRF(currentAuth(r), token) != nil {
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session changed"})
+				return
+			}
 			next.ServeHTTP(w, r)
 			return
 		}

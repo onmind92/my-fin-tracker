@@ -41,7 +41,9 @@ API и worker — отдельные процессы, использующие 
 
 При регистрации или входе сервер выдаёт криптографически случайный opaque session token в cookie `finance_session`. В PostgreSQL хранится только SHA-256 hash токена. Cookie имеет `HttpOnly`, настраиваемый `Secure`, `SameSite` и срок жизни; истёкшие сессии удаляет worker. Токены не попадают в `localStorage`.
 
-Для изменяющих запросов используется synchronizer CSRF token: браузер передаёт его в `X-CSRF-Token`, сервер сравнивает hash с текущей session и дополнительно проверяет `Origin`. Login/register также проверяют `Origin` и ограничены простым in-memory rate limiter (10 попыток в минуту на IP и endpoint). CORS разрешает credentials только для точного `FRONTEND_ORIGIN`, без wildcard.
+The server derives a stable CSRF token for each session using HMAC-SHA-256 and a fixed purpose label. Reading the profile leaves other tabs' tokens valid. Tokens issued before the upgrade remain valid for their original sessions. The browser sends the token in `X-CSRF-Token` on authenticated requests. Mutations require the token and check the request origin. Reads reject a supplied token from a different session. Login and registration check the origin and limit authentication attempts to ten per minute per address and endpoint. Credentialed CORS is restricted to `FRONTEND_ORIGIN`.
+
+Login and logout signal other same-origin tabs to clear their workspaces. Only a random change marker is stored in local storage. With storage disabled, other tabs can retain rendered content until they contact the API. This mechanism does not synchronize ledger edits in real time.
 
 API ограничивает request body до 1 MiB, использует parameterized pgx queries, session expiry, безопасные server timeouts и заголовки `nosniff`, `no-referrer`, CSP `frame-ancestors 'none'`. Пароли, cookies, session tokens, auth headers и raw quick-entry text не логируются.
 
@@ -192,9 +194,9 @@ PowerShell users can set `$env:TEST_DATABASE_URL` and `$env:REQUIRE_POSTGRES = '
 
 Locally, omitting the database URL skips opt-in database tests. With `CI=true` or `REQUIRE_POSTGRES=1`, a missing URL fails the suite. A configured but unreachable server fails in either mode. The CI job also verifies that the named HTTP and browser tests actually passed. It runs a one-step migration rollback and reapplication only on its disposable service. The ordinary unit coverage report and the integration coverage across internal packages have different denominators.
 
-The [session tests](frontend/e2e/session.spec.ts) exercise a user switch in one tab. A delayed or failed first load must show no previous accounts. A session ending while a form is open must discard that draft. Responses from an earlier session must leave the new one intact. The browser also reloads a signed-in session and previews a synthetic JSON export. The tests control selected HTTP responses for timing and error cases. They do not establish synchronization across multiple tabs.
+The [session tests](frontend/e2e/session.spec.ts) exercise a user switch in one tab. A delayed or failed first load must show no previous accounts. A session ending while a form is open must discard that draft. Responses from an earlier session must leave the new one intact. The browser also reloads a signed-in session and previews a synthetic JSON export. The tests control selected HTTP responses for timing and error cases. A separate two-tab case verifies writes in both tabs and logout with an open draft.
 
-**AI disclosure.** OpenAI Codex implemented the initial CI workflow, refactored the integration harness, isolated frontend session state and wrote the HTTP and browser checks from the owner's engineering brief. Review and independent reproduction by the owner are separate activities.
+**AI disclosure.** OpenAI Codex implemented the initial CI workflow, refactored the integration harness, isolated frontend session state, implemented cross-tab session handling and wrote the HTTP and browser checks from the owner's engineering brief. Review and independent reproduction by the owner are separate activities.
 
 ## Production deployment outline
 
