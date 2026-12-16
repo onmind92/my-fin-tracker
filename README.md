@@ -56,8 +56,14 @@ Try adding a fictional expense and switching between chart ranges. Restart the d
 - Preview files before committing changes. CSV receipts support retries and JSON restore remaps private references.
 - Exercise the real HTTP stack with PostgreSQL and a browser in [GitHub Actions](.github/workflows/ci.yml). See the [local commands and test limits](docs/operations.md).
 
+## Research question
+
+Do purchase times and intervals improve anomaly detection beyond amounts alone? The [offline experiment](research/README.md) compares Z-score, IQR and MAD across five synthetic histories. Run `python -m research` from the repository root with CPython 3.12 or 3.14. No database or third-party Python packages are needed.
+
+On these simulated expenses, adding time features increased mean average precision for all three methods. It also reduced recall for amount spikes at the validation alert budget. See the [reproducible results](research/results.md) and [trade-offs](research/README.md#findings-and-failure-cases).
+
 ## Scope and attribution
 
-The current forecast extends a historical mean. It can miss trends and seasonality. Anomaly detection is a planned offline experiment on synthetic data. There are no trained models or research results in this release.
+The app's forecast extends a historical mean. It can miss trends and seasonality. Anomaly scoring remains offline. No learned detector is deployed.
 
-The project owner set the portfolio goals and constraints and authorized implementation. OpenAI Codex prepared the engineering changes, CI, tests, refactoring, synthetic fixture, screenshot and documentation in this series. Independent implementation, review and reproduction by the owner are separate activities and are not claimed here.
+The project owner set the portfolio goals and constraints and authorized implementation. OpenAI Codex prepared the engineering changes, CI, tests, refactoring, synthetic fixture, screenshot and documentation in this series. Codex also designed and ran the synthetic benchmark. Independent implementation, review and reproduction by the owner are separate activities and are not claimed here.

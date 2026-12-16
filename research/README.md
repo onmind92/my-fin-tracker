@@ -19,6 +19,7 @@ The second command regenerates the outputs below under `research/output/`. Choos
 | `<seed>/labels.csv` | Same ID and normal, spike, night or repeat label |
 | `<seed>/metrics.json` | Protocol version, seed, injection rate, budget, row counts, digests, thresholds and test metrics |
 | `results.md` | Per-seed sample sizes, aggregate test results and CSV fingerprints |
+| `average-precision.svg` | Paired scores on each seed, regenerated and checked against the committed chart in CI |
 
 Use the seed and row ID together as a join key for auditing. Neither the ordinal ID, split name nor label is an input feature. All rows are expenses in RUB. This deliberately narrow dataset has no income, transfers, personal identifiers or account balances.
 
@@ -79,6 +80,21 @@ Sort validation scores from highest to lowest. Use the zero-based element at `fl
 - Average precision (AP) sums precision times the increase in recall over descending distinct scores, admitting ties together. It evaluates ranking across thresholds. Report the sample standard deviation over five seeds alongside mean AP.
 
 A zero denominator yields an undefined metric (`null` in JSON). The fixed report expects positives and alerts in every run. Compare against test prevalence for ranking context. An always-normal rule would reach about 98% accuracy while finding zero injected events.
+
+## Findings and failure cases
+
+The five final runs produced 42,146 expenses in total. The test periods contained 8,370 expenses, including 167 interventions. The protocol and seeds were committed in `0a194fe` before the final evaluation. The [report](results.md) is generated from the same runs as the chart.
+
+Adding context improved AP in all 15 paired comparisons. Z-score had the highest mean AP with context (0.323, sample SD 0.041). Its amount-only mean was 0.134. The simulator explicitly changes timing in two of the three interventions, so a temporal advantage is plausible by construction.
+
+The following counts pool test events across seeds. The main report averages each metric across seeds, so ratios of these pooled counts can differ from the reported means.
+
+| Z-score features | True alerts | False alerts | Missed interventions | Correct rejections |
+| --- | ---: | ---: | ---: | ---: |
+| Amount | 31 | 157 | 136 | 8,046 |
+| Context | 67 | 110 | 100 | 8,093 |
+
+Two limitations matter for an application. First, 110 of the 177 contextual alerts were ordinary expenses. Second, Z-score recall for spikes fell from 0.527 to 0.247 while repeat recall rose from zero to 0.527. The same alert budget must now cover extremes in three channels. A larger maximum score on one channel can push a previously flagged amount below the new cutoff. A future comparison could test separate channel budgets on development seeds before evaluating on fresh histories.
 
 ## Limits and authorship
 

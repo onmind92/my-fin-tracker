@@ -10,6 +10,7 @@ from statistics import mean, stdev
 
 from .baselines import Baseline, FEATURE_SETS, METHODS, transform
 from .evaluation import cutoff, evaluate
+from .figure import render
 from .synthetic import KINDS, SPLITS, Partition, generate
 
 SEEDS = (101, 103, 107, 109, 113)
@@ -77,6 +78,8 @@ def report(runs: list[dict]) -> str:
         "",
         "## Held-out performance",
         "",
+        "![Average precision by method and evaluation seed](average-precision.svg)",
+        "",
         "Each cell is the arithmetic mean across seeds. AP also shows the sample standard",
         "deviation across seeds. FP is the total number of false alerts across all runs.",
         "The three rightmost columns show recall within each injected class.",
@@ -126,6 +129,7 @@ def reproduce(output: Path) -> str:
             json.dumps(item, sort_keys=True, indent=2, allow_nan=False) + "\n",
             encoding="utf-8", newline="\n")
     summary = report(runs)
+    (output / "average-precision.svg").write_text(render(runs), encoding="utf-8", newline="\n")
     (output / "results.md").write_text(summary, encoding="utf-8", newline="\n")
     return summary
 

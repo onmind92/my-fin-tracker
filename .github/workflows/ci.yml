@@ -33,6 +33,7 @@ jobs:
         run: |
           python3 -m research
           diff -u research/results.md research/output/results.md
+          diff -u research/average-precision.svg research/output/average-precision.svg
 
   backend:
     name: Go checks

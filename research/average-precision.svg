@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="628" viewBox="0 0 840 628" role="img" aria-labelledby="title description">
+<title id="title">Average precision by method and evaluation seed</title>
+<desc id="description">Each row compares amount and context for one seed. Higher scores are better. The accompanying table reports means.</desc>
+<rect width="100%" height="100%" rx="14" fill="#f7faf9"/>
+<g font-family="Arial, sans-serif" fill="#16342c" font-size="15">
+<text x="34" y="42" font-size="25" font-weight="bold">Average precision by seed</text>
+<circle cx="42" cy="76" r="6" fill="#af501a"/>
+<text x="56" y="81">Amount only</text>
+<rect x="200" y="70" width="12" height="12" fill="#00796b"/>
+<text x="222" y="81">Amount, time of day and purchase interval</text>
+<text x="34" y="121" font-weight="bold">Method</text>
+<text x="131" y="121" font-weight="bold">Seed</text>
+<path d="M 226.0 134 V 596" stroke="#d3dfdc"/>
+<text x="226.0" y="121" text-anchor="middle">0.0</text>
+<path d="M 365.0 134 V 596" stroke="#d3dfdc"/>
+<text x="365.0" y="121" text-anchor="middle">0.1</text>
+<path d="M 504.0 134 V 596" stroke="#d3dfdc"/>
+<text x="504.0" y="121" text-anchor="middle">0.2</text>
+<path d="M 643.0 134 V 596" stroke="#d3dfdc"/>
+<text x="643.0" y="121" text-anchor="middle">0.3</text>
+<path d="M 782.0 134 V 596" stroke="#d3dfdc"/>
+<text x="782.0" y="121" text-anchor="middle">0.4</text>
+<text x="34" y="163" font-weight="bold">Z</text>
+<text x="131" y="163">101</text>
+<path d="M 515.7 158 H 765.6" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="515.7" cy="158" r="6" fill="#af501a"/>
+<rect x="759.6" y="152" width="12" height="12" fill="#00796b"/>
+<text x="131" y="187">103</text>
+<path d="M 380.0 182 H 688.9" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="380.0" cy="182" r="6" fill="#af501a"/>
+<rect x="682.9" y="176" width="12" height="12" fill="#00796b"/>
+<text x="131" y="211">107</text>
+<path d="M 344.2 206 H 630.8" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="344.2" cy="206" r="6" fill="#af501a"/>
+<rect x="624.8" y="200" width="12" height="12" fill="#00796b"/>
+<text x="131" y="235">109</text>
+<path d="M 375.1 230 H 625.6" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="375.1" cy="230" r="6" fill="#af501a"/>
+<rect x="619.6" y="224" width="12" height="12" fill="#00796b"/>
+<text x="131" y="259">113</text>
+<path d="M 446.8 254 H 663.3" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="446.8" cy="254" r="6" fill="#af501a"/>
+<rect x="657.3" y="248" width="12" height="12" fill="#00796b"/>
+<text x="34" y="315" font-weight="bold">IQR</text>
+<text x="131" y="315">101</text>
+<path d="M 497.2 310 H 663.5" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="497.2" cy="310" r="6" fill="#af501a"/>
+<rect x="657.5" y="304" width="12" height="12" fill="#00796b"/>
+<text x="131" y="339">103</text>
+<path d="M 371.8 334 H 624.6" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="371.8" cy="334" r="6" fill="#af501a"/>
+<rect x="618.6" y="328" width="12" height="12" fill="#00796b"/>
+<text x="131" y="363">107</text>
+<path d="M 347.5 358 H 584.2" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="347.5" cy="358" r="6" fill="#af501a"/>
+<rect x="578.2" y="352" width="12" height="12" fill="#00796b"/>
+<text x="131" y="387">109</text>
+<path d="M 403.3 382 H 611.0" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="403.3" cy="382" r="6" fill="#af501a"/>
+<rect x="605.0" y="376" width="12" height="12" fill="#00796b"/>
+<text x="131" y="411">113</text>
+<path d="M 392.9 406 H 608.4" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="392.9" cy="406" r="6" fill="#af501a"/>
+<rect x="602.4" y="400" width="12" height="12" fill="#00796b"/>
+<text x="34" y="467" font-weight="bold">MAD</text>
+<text x="131" y="467">101</text>
+<path d="M 505.0 462 H 664.2" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="505.0" cy="462" r="6" fill="#af501a"/>
+<rect x="658.2" y="456" width="12" height="12" fill="#00796b"/>
+<text x="131" y="491">103</text>
+<path d="M 364.9 486 H 617.5" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="364.9" cy="486" r="6" fill="#af501a"/>
+<rect x="611.5" y="480" width="12" height="12" fill="#00796b"/>
+<text x="131" y="515">107</text>
+<path d="M 347.3 510 H 590.7" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="347.3" cy="510" r="6" fill="#af501a"/>
+<rect x="584.7" y="504" width="12" height="12" fill="#00796b"/>
+<text x="131" y="539">109</text>
+<path d="M 386.4 534 H 614.5" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="386.4" cy="534" r="6" fill="#af501a"/>
+<rect x="608.5" y="528" width="12" height="12" fill="#00796b"/>
+<text x="131" y="563">113</text>
+<path d="M 387.0 558 H 599.0" stroke="#9aadaa" stroke-width="2"/>
+<circle cx="387.0" cy="558" r="6" fill="#af501a"/>
+<rect x="593.0" y="552" width="12" height="12" fill="#00796b"/>
+</g>
+</svg>
