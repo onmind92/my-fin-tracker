@@ -62,6 +62,8 @@ Do purchase times and intervals improve anomaly detection beyond amounts alone? 
 
 On these simulated expenses, adding time features increased mean average precision for all three methods. It also reduced recall for amount spikes at the validation alert budget. See the [reproducible results](research/results.md) and [trade-offs](research/README.md#findings-and-failure-cases).
 
+The [machine learning study](research/ml/README.md) compares Isolation Forest and Local Outlier Factor with those three rules on five fresh histories. Z-score led on mean average precision at 2% injection. Isolation Forest led at 0.5%. The report includes a feature comparison, an analysis of missed night purchases and instructions for the optional Python environment.
+
 ## Scope and attribution
 
 The app's forecast extends a historical mean. It can miss trends and seasonality. Anomaly scoring remains offline. No learned detector is deployed.

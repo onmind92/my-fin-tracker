@@ -1,5 +1,7 @@
 # Can context improve expense anomaly detection?
 
+The [follow-up study](ml/README.md) tests Isolation Forest and Local Outlier Factor on fresh seeds and varies the injection rate.
+
 This offline benchmark asks whether time of day and time since the previous purchase help three statistical methods identify injected anomalies at a common validation alert budget. It uses only Python's standard library. The command accepts no input dataset, never connects to the tracker and cannot write to a ledger.
 
 ## Reproduce from the repository root
