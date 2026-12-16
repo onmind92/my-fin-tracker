@@ -17,6 +17,23 @@ env:
   NODE_VERSION: '24.24.0'
 
 jobs:
+  research:
+    name: Synthetic anomaly benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Test the generator, scoring and evaluation
+        run: |
+          python3 --version
+          python3 -m unittest -v research.test_research
+      - name: Reproduce all five seeds and compare the published report
+        run: |
+          python3 -m research
+          diff -u research/results.md research/output/results.md
+
   backend:
     name: Go checks
     runs-on: ubuntu-24.04
