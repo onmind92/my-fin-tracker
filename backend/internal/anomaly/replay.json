@@ -1,0 +1,128 @@
+{
+  "checked": 207,
+  "eligible": 207,
+  "threshold": 3.181118,
+  "forest_threshold": 0.617333,
+  "alerts": [
+    {
+      "id": "demo-211-1144",
+      "occurred_at": "2025-10-08T03:36:02+00:00",
+      "amount_minor": 116308,
+      "category": "Shopping",
+      "reason": "time",
+      "score": 3.116564,
+      "forest_score": 0.633268,
+      "forest_reason": "time",
+      "forest_drop": 0.185291,
+      "label": "night"
+    },
+    {
+      "id": "demo-211-1116",
+      "occurred_at": "2025-10-06T21:30:26+00:00",
+      "amount_minor": 168049,
+      "category": "Health",
+      "reason": "gap",
+      "score": 3.096089,
+      "forest_score": 0.619049,
+      "forest_reason": "gap",
+      "forest_drop": 0.161208,
+      "label": "normal"
+    },
+    {
+      "id": "demo-211-820",
+      "occurred_at": "2025-09-27T02:02:28+00:00",
+      "amount_minor": 240927,
+      "category": "Shopping",
+      "reason": "time",
+      "score": 3.397046,
+      "forest_score": 0.633066,
+      "forest_reason": "time",
+      "forest_drop": 0.221503,
+      "label": "normal"
+    },
+    {
+      "id": "demo-211-779",
+      "occurred_at": "2025-09-25T15:04:07+00:00",
+      "amount_minor": 58234,
+      "category": "Shopping",
+      "reason": "gap",
+      "score": 0.541047,
+      "forest_score": 0.621488,
+      "forest_reason": "amount",
+      "forest_drop": 0.161926,
+      "label": "normal"
+    },
+    {
+      "id": "demo-211-736",
+      "occurred_at": "2025-09-24T02:19:26+00:00",
+      "amount_minor": 74596,
+      "category": "Entertainment",
+      "reason": "time",
+      "score": 3.522524,
+      "forest_score": 0.642223,
+      "forest_reason": "time",
+      "forest_drop": 0.212024,
+      "label": "normal"
+    },
+    {
+      "id": "demo-211-307",
+      "occurred_at": "2025-09-09T02:26:27+00:00",
+      "amount_minor": 71564,
+      "category": "Food",
+      "reason": "time",
+      "score": 3.574192,
+      "forest_score": 0.65638,
+      "forest_reason": "time",
+      "forest_drop": 0.240589,
+      "label": "night"
+    },
+    {
+      "id": "demo-211-282",
+      "occurred_at": "2025-09-08T02:02:06+00:00",
+      "amount_minor": 18254,
+      "category": "Transport",
+      "reason": "time",
+      "score": 3.397046,
+      "forest_score": 0.644941,
+      "forest_reason": "time",
+      "forest_drop": 0.229121,
+      "label": "night"
+    },
+    {
+      "id": "demo-211-190",
+      "occurred_at": "2025-09-04T15:07:51+00:00",
+      "amount_minor": 436540,
+      "category": "Entertainment",
+      "reason": "gap",
+      "score": 3.267958,
+      "forest_score": 0.684148,
+      "forest_reason": "gap",
+      "forest_drop": 0.106587,
+      "label": "normal"
+    },
+    {
+      "id": "demo-211-157",
+      "occurred_at": "2025-09-03T13:36:46+00:00",
+      "amount_minor": 685670,
+      "category": "Shopping",
+      "reason": "amount",
+      "score": 3.18514,
+      "forest_score": 0.658563,
+      "forest_reason": "amount",
+      "forest_drop": 0.108391,
+      "label": "spike"
+    },
+    {
+      "id": "demo-211-49",
+      "occurred_at": "2025-08-30T13:50:59+00:00",
+      "amount_minor": 178661,
+      "category": "Health",
+      "reason": "gap",
+      "score": 3.536754,
+      "forest_score": 0.609653,
+      "forest_reason": "gap",
+      "forest_drop": 0.161506,
+      "label": "normal"
+    }
+  ]
+}

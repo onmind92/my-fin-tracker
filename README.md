@@ -49,6 +49,14 @@ The fixture uses 26 transactions and one internal transfer. Dates follow the cur
 
 Try adding a fictional expense and switching between chart ranges. Restart the demo to get a new ledger. The [browser test](frontend/e2e/demo.spec.ts) verifies the initial API values and uses controlled responses to exercise out-of-order refreshes. The screenshot above is captured before those responses.
 
+## Review unusual expenses
+
+Open **Отклонения → Демо** after signing in. The comparison replays a synthetic test history with 207 expenses. Ten purchases crossed at least one detector's threshold. Select a row to compare both scores, inspect the explanation and reveal the generator label. Mark an expected purchase with **Ожидаемый**, then find it under **Ожидаемые** and choose **Вернуть к проверке** to undo.
+
+![Synthetic review showing a night purchase and two detector thresholds](docs/review.png)
+
+**Мои расходы** scores the signed-in user's recent expenses in Go. The demo tab uses a fixed synthetic replay prepared by Python. Review decisions are private to the account and do not alter balances or train the models. Apply migration 000010 before upgrading a persistent instance. See the [scoring design and limitations](docs/architecture.md#expense-review).
+
 ## Engineering choices
 
 - Store amounts in integer minor units. A transfer has one source and one destination and contributes zero to aggregate cash flow.
@@ -66,6 +74,6 @@ The [machine learning study](research/ml/README.md) compares Isolation Forest an
 
 ## Scope and attribution
 
-The app's forecast extends a historical mean. It can miss trends and seasonality. Anomaly scoring remains offline. No learned detector is deployed.
+The app's forecast extends a historical mean. It can miss trends and seasonality. Personal expense review uses a statistical rule. Isolation Forest results are available on synthetic examples.
 
 The project owner set the portfolio goals and constraints and authorized implementation. OpenAI Codex prepared the engineering changes, CI, tests, refactoring, synthetic fixture, screenshot and documentation in this series. Codex also designed and ran the synthetic benchmark. Independent implementation, review and reproduction by the owner are separate activities and are not claimed here.

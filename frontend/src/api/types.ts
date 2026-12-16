@@ -88,3 +88,28 @@ export interface Forecast {
   requested_window_months: number; actual_window_months: number; projection_notice: string
   summary: ForecastPoint[]; forecast: ForecastPoint[]
 }
+export type AnalysisSource = 'ledger' | 'demo'
+export type Verdict = 'pending' | 'expected' | 'unusual'
+export type Signal = 'amount' | 'time' | 'gap'
+export interface ExpenseAlert {
+  id: string
+  version: string
+  occurred_at: string
+  amount_minor: number
+  category: string
+  description?: string
+  reason: Signal
+  score: number
+  feedback: Verdict
+  forest_score?: number
+  forest_reason?: Signal
+  forest_drop?: number
+  label?: 'normal' | 'night' | 'repeat' | 'spike'
+}
+export interface AnomalyReport {
+  checked: number
+  eligible: number
+  threshold: number
+  forest_threshold?: number
+  alerts: ExpenseAlert[]
+}

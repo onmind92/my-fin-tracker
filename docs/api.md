@@ -1,6 +1,6 @@
 # HTTP API v1
 
-The base path is `/api/v1`. Paths below are relative to it. Replace `{id}` with a UUID. The [router](../backend/internal/httpapi/server.go) is the source of truth. A [contract test](../backend/internal/httpapi/contract_test.go) checks the inventory of method and path pairs. It does not check payloads or status codes.
+The base path is `/api/v1`. Paths below are relative to it. Replace `{id}` with a UUID or the opaque sample ID for demo reviews. The [router](../backend/internal/httpapi/server.go) is the source of truth. A [contract test](../backend/internal/httpapi/contract_test.go) checks the inventory of method and path pairs. It does not check payloads or status codes.
 
 ## Start a session
 
@@ -65,6 +65,8 @@ Only registration and login are public under this prefix. Send the HttpOnly `fin
 | GET | `/analytics/cash-flow` | 200 | Read income and expenses |
 | GET | `/analytics/expenses-by-category` | 200 | Group spending by category |
 | GET | `/analytics/forecast` | 200 | Project balances from closed months |
+| GET | `/analytics/anomalies` | 200 | Review recent expense alerts or a synthetic replay |
+| PATCH | `/analytics/anomalies/{id}` | 204 | Record or clear the current user's verdict |
 | GET | `/transaction-templates` | 200 | List templates |
 | POST | `/transaction-templates` | 201 | Save template |
 | PATCH | `/transaction-templates/{id}` | 200 | Replace template details |
@@ -101,6 +103,14 @@ For transfers, budgets, templates and schedules send the full input on PATCH. Th
 ## Reporting periods
 
 Account history, net worth, cash flow and category totals accept `range=1m`, `3m`, `6m` (default), `1y` or `all`. For cash flow and category totals, a pair of dates overrides the range. For example, `?date_from=2024-02-01&date_to=2024-02-29` includes the full leap day in the user's time zone. Forecast accepts `average_window_months` of 3, 6 (default) or 12. The integer parser caps larger values at 12.
+
+## Expense review
+
+GET `/analytics/anomalies?source=ledger` (default) or `?source=demo` returns `checked`, `eligible`, `threshold` and an `alerts` array in descending time order. Each alert has an opaque `id`, `version`, `occurred_at`, `category`, optional `description`, `amount_minor`, `score`, `reason` (amount, time or gap) and `feedback`. A sparse ledger can return zero eligible rows.
+
+The synthetic response adds `forest_threshold`, and each selected example includes `forest_score`, `forest_reason`, `forest_drop` and the generator `label`. A score must strictly exceed the respective threshold. Either model can select a demo row. Treat demo IDs as opaque strings. Other resource IDs are UUIDs.
+
+PATCH `/analytics/anomalies/{id}` accepts JSON such as `{"source":"demo","version":"replay-v1","verdict":"expected"}`. Copy the version from the selected alert. Use `expected` for a false alarm, `unusual` for a confirmed deviation or `pending` to undo. A successful write returns 204. Invalid input returns 422, unavailable alerts return 404 and stale versions of still-flagged purchases return 409. Refresh the list after conflicts. Concurrent decisions on the same version use the last successful write.
 
 ## Files and retries
 

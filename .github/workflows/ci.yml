@@ -35,6 +35,8 @@ jobs:
           research/.venv/bin/python -m unittest -v research.ml.test_benchmark
           research/.venv/bin/python -m research.ml
           diff -u research/ml/results.md research/output/ml/results.md
+          research/.venv/bin/python -m research.ml.replay
+          git diff --exit-code -- backend/internal/anomaly/replay.json
 
   research:
     name: Synthetic anomaly benchmark

@@ -1,11 +1,53 @@
 import { expect, test, type Route } from '@playwright/test'
+import { button } from './helpers'
 
-test('the demo reconciles six closed months and ignores an older range response', async ({ page }) => {
-  await page.route('https://fonts.googleapis.com/**', route => route.abort())
+test('review compares the synthetic detectors and persists reversible verdicts', async ({ page }) => {
+  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
+  await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/login')
   await page.getByLabel('Email').fill('demo@example.com')
   await page.getByLabel('Пароль').fill('synthetic-demo-only')
-  const dashboard = page.waitForResponse(r => r.url().endsWith('/api/v1/dashboard') && r.ok())
+  await button(page, 'Войти').click()
+  await button(page, 'Отклонения').click()
+  await button(page, 'Демо').click()
+  await expect(button(page, 'К проверке · 10')).toBeVisible()
+  const detail = page.locator('#review-detail')
+  await expect(detail).toContainText('В пределах порога')
+  await expect(detail).toContainText('Выше порога')
+  await expect(detail).toContainText('0,1853')
+  if (test.info().config.metadata.captureReview) {
+    await page.mouse.move(1, 1)
+    await page.screenshot({ path: '../docs/review.png', animations: 'disabled' })
+  }
+  await page.getByText('Метка генератора').click()
+  await expect(detail).toContainText('Покупка ночью')
+  await button(page, 'Ожидаемый').click()
+  await expect(button(page, 'Ожидаемые · 1')).toBeVisible()
+  await page.reload()
+  await button(page, 'Отклонения').click()
+  await button(page, 'Демо').click()
+  await button(page, 'Ожидаемые · 1').click()
+  await expect(detail).toContainText('Отмечено как ожидаемый расход')
+  await button(page, 'Вернуть к проверке').click()
+  await button(page, 'К проверке · 10').click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('region', { name: 'Список сигналов' }).getByRole('button').nth(1).click()
+  await expect(detail).toContainText('Здоровье')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await button(page, 'Необычный').click()
+  await button(page, 'Необычные · 1').click()
+  await button(page, 'Вернуть к проверке').click()
+  await expect(button(page, 'К проверке · 10')).toBeVisible()
+  await button(page, 'Мои расходы').click()
+  await expect(page.getByText('Проверка по Z-score')).toBeVisible()
+})
+
+test('the demo reconciles six closed months and ignores an older range response', async ({ page }) => {
+  await page.route('https://fonts.googleapis.com/**', (route) => route.abort())
+  await page.goto('/login')
+  await page.getByLabel('Email').fill('demo@example.com')
+  await page.getByLabel('Пароль').fill('synthetic-demo-only')
+  const dashboard = page.waitForResponse((r) => r.url().endsWith('/api/v1/dashboard') && r.ok())
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
   const data = await (await dashboard).json()
   expect(data.net_worth_minor).toBe(9300000)
@@ -27,15 +69,19 @@ test('the demo reconciles six closed months and ignores an older range response'
   }
 
   const slow = Promise.withResolvers<Route>()
-  await page.route('**/api/v1/dashboard', route => slow.resolve(route), { times: 1 })
+  await page.route('**/api/v1/dashboard', (route) => slow.resolve(route), { times: 1 })
   await page.getByRole('button', { name: '1M', exact: true }).click()
   const older = await slow.promise
-  await page.route('**/api/v1/dashboard', async route => {
-    await route.fulfill({ json: { ...data, net_worth_minor: 9400000 } })
-  }, { times: 1 })
+  await page.route(
+    '**/api/v1/dashboard',
+    async (route) => {
+      await route.fulfill({ json: { ...data, net_worth_minor: 9400000 } })
+    },
+    { times: 1 },
+  )
   await page.getByRole('button', { name: '3M', exact: true }).click()
   await expect(page.getByText(/94\s000,00/)).toBeVisible()
-  const delivered = page.waitForResponse(r => r.url().endsWith('/api/v1/dashboard'))
+  const delivered = page.waitForResponse((r) => r.url().endsWith('/api/v1/dashboard'))
   await older.fulfill({ json: data })
   await (await delivered).finished()
   await page.getByRole('button', { name: 'Счета', exact: true }).click()

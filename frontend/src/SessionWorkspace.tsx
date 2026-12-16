@@ -9,6 +9,7 @@ import {
   PiggyBank,
   Plus,
   RefreshCw,
+  ScanSearch,
   Settings,
   Upload,
   WalletCards,
@@ -47,7 +48,9 @@ const RecurringPage = lazy(() => import('./pages/RecurringPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const BudgetsPage = lazy(() => import('./pages/BudgetsPage'))
 const DataPage = lazy(() => import('./pages/DataPage'))
+const AnomaliesPage = lazy(() => import('./pages/AnomaliesPage'))
 type Page =
+  | 'anomalies'
   | 'dashboard'
   | 'goals'
   | 'analytics'
@@ -265,6 +268,7 @@ export function SessionWorkspace({
   }
 
   const titles: Record<Page, [string, string]> = {
+    anomalies: ['Анализ расходов', 'Проверяйте необычные покупки и отмечайте ожидаемые расходы'],
     dashboard: ['Обзор', 'Ваши финансы сегодня'],
     goals: ['Цели', 'Двигайтесь к важному в понятном темпе'],
     analytics: ['Аналитика', 'История и прозрачная проекция капитала'],
@@ -278,7 +282,7 @@ export function SessionWorkspace({
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="safe-bottom fixed bottom-0 z-40 flex w-full border-t border-slate-200 bg-white px-2 py-2 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:border-r lg:border-t-0 lg:px-5 lg:py-7">
+      <aside className="safe-bottom fixed bottom-0 z-40 flex w-full border-t border-slate-200 bg-white px-2 py-2 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:overflow-y-auto lg:border-r lg:border-t-0 lg:px-5 lg:py-7">
         <div className="mb-9 hidden items-center gap-3 px-2 lg:flex">
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-forest text-white">
             <Landmark size={20} />
@@ -306,6 +310,12 @@ export function SessionWorkspace({
             onClick={() => setPage('analytics')}
             icon={<BarChart3 size={19} />}
             label="Аналитика"
+          />
+          <NavButton
+            active={page === 'anomalies'}
+            onClick={() => setPage('anomalies')}
+            icon={<ScanSearch size={19} />}
+            label="Отклонения"
           />
           <NavButton
             active={page === 'recurring'}
@@ -362,7 +372,7 @@ export function SessionWorkspace({
               <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{titles[page][0]}</h1>
               <p className="mt-1 text-sm text-slate-500">{titles[page][1]}</p>
             </div>
-            {!['analytics', 'settings', 'budgets', 'data'].includes(page) && (
+            {!['analytics', 'anomalies', 'settings', 'budgets', 'data'].includes(page) && (
               <button
                 onClick={() =>
                   page === 'accounts'
@@ -419,6 +429,8 @@ export function SessionWorkspace({
                 <GoalsPage goals={goals} onCreate={createGoal} onEdit={editGoal} onArchive={archiveGoal} />
               ) : page === 'analytics' ? (
                 <AnalyticsPage />
+              ) : page === 'anomalies' ? (
+                <AnomaliesPage timezone={user.timezone} transactions={transactions} />
               ) : page === 'recurring' ? (
                 <RecurringPage
                   items={recurring}
@@ -507,7 +519,7 @@ export function SessionWorkspace({
       {transferOpen && (
         <TransferModal accounts={accounts} onClose={() => setTransferOpen(false)} onSubmit={saveTransfer} />
       )}
-      {!transactionOpen && (
+      {!transactionOpen && page !== 'anomalies' && (
         <button
           onClick={() => openQuick('expense')}
           className="safe-fab fixed right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-forest text-white shadow-xl lg:hidden"

@@ -77,6 +77,8 @@ func New(st *store.Store, authService *auth.Service, log *slog.Logger, origin st
 			r.Get("/analytics/cash-flow", s.cashFlow)
 			r.Get("/analytics/expenses-by-category", s.expensesByCategory)
 			r.Get("/analytics/forecast", s.forecast)
+			r.Get("/analytics/anomalies", s.anomalies)
+			r.Patch("/analytics/anomalies/{id}", s.reviewAnomaly)
 			r.Get("/transaction-templates", s.listTemplates)
 			r.Post("/transaction-templates", s.createTemplate)
 			r.Patch("/transaction-templates/{id}", s.updateTemplate)

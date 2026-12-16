@@ -49,6 +49,8 @@ erDiagram
     users ||--o{ recurring_executions : records
     users ||--o{ restore_imports : restores
     users ||--o{ csv_receipts : confirms
+    users ||--o{ anomaly_feedback : reviews
+    transactions |o--o{ anomaly_feedback : identifies
     accounts ||--o{ transactions : holds
     accounts ||--o{ transfers : source
     accounts ||--o{ transfers : destination
@@ -123,6 +125,26 @@ sequenceDiagram
 A preview expires after 15 minutes or process restart. Receipts persist per owner and upload. The duplicate heuristic cannot guarantee that two similar purchases are the same event. A separate upload allows an intentional repeat.
 
 JSON restore validates source ownership, canonical identifiers, links and category types during preview and again inside the transaction. It remaps private IDs to the destination user. Shared categories must match the installed catalog by ID, name and type. A unique owner and archive pair guards against replay. Database disaster recovery uses separate [backup procedures](operations.md).
+
+## Expense review
+
+The [Go detector](../backend/internal/anomaly/analysis.go) reads the owner's posted expenses through the current instant. It uses 30 local calendar days including today for review and the preceding 180 days for reference. It looks beyond the transaction list's 100-row UI limit. The calculation runs on demand and uses one ordered pass through the selected history.
+
+For each channel, compute the positive deviation from its reference mean in units of population standard deviation. Alert when the largest score exceeds 3. This fixed product threshold differs from the study's validation cutoff. Its alert volume depends on each user's history.
+
+- Use the log of kopecks per category with at least 10 prior examples. Uncategorized purchases share a group.
+- Pool time and gap channels per user. Each requires 20 historical observations. Measure circular distance from 14:30 in the user's time zone and the negative log of one plus elapsed seconds since the previous distinct expense timestamp. Simultaneous rows share a predecessor.
+- Skip constant or sparse channels. A row is eligible if at least one channel has sufficient variation and history. Earlier review events advance the previous timestamp. Reference statistics remain fixed for the whole window.
+
+The time feature assumes daytime spending. A travel schedule, a batch of imports or a change in routine can produce false alerts. The synthetic performance figures describe a different calibration and population. A high score is a prompt for review.
+
+The [replay exporter](../research/ml/replay.py) runs the full-feature study for seed 211, then selects owner u05 for illustration. The [embedded file](../backend/internal/anomaly/replay.json) contains the union of flagged examples, their original labels and thresholds. This is a selected example and omits missed interventions. Regenerate it with `python -m research.ml.replay` in the [ML environment](../research/ml/README.md). CI checks the regenerated JSON. The running application requires only Go and PostgreSQL for this API.
+
+Z-score shows the channel with the largest deviation. For Isolation Forest, the exporter sets one standardized channel at a time to zero, scores again and reports the largest drop from the original score. This is a local sensitivity check. Each gauge marks its own threshold at three quarters of its width and caps the fill at full width. Scores use different scales and are not probabilities.
+
+Decisions in `anomaly_feedback` belong to a user and item. A ledger decision references the transaction and its update timestamp. Editing a transaction invalidates its previous decision and deleting it removes the row. Demo decisions reference a versioned sample. Decisions filter the review queue only. User JSON archives omit them. Database backups include them.
+
+OpenAI Codex implemented the integration, tests, replay, documentation and screenshot from the owner's brief.
 
 ## Research boundary
 

@@ -43,7 +43,14 @@ function upload<T>(path: string, file: File): Promise<T> {
   }, response => response.json())
 }
 
+import type { AnalysisSource, AnomalyReport, ExpenseAlert, Verdict } from './types'
+
 export const api = {
+  anomalies: (source: AnalysisSource) => request<AnomalyReport>(`/api/v1/analytics/anomalies?source=${source}`),
+  review: (source: AnalysisSource, item: ExpenseAlert, verdict: Verdict) =>
+    request<void>(`/api/v1/analytics/anomalies/${item.id}`, {
+      method: 'PATCH', body: JSON.stringify({source, version: item.version, verdict}),
+    }),
   me:()=>request<AuthResponse>('/api/v1/auth/me'),
   register:(body:{email:string;password:string;display_name?:string;timezone:string})=>request<AuthResponse>('/api/v1/auth/register',{method:'POST',body:JSON.stringify(body)}),
   login:(body:{email:string;password:string})=>request<AuthResponse>('/api/v1/auth/login',{method:'POST',body:JSON.stringify(body)}),
