@@ -53,15 +53,23 @@ func validateAccount(name, accountType, currency string) error {
 	return nil
 }
 
+// Both queries use a for the owned account, $1 for the owner and $2 for
+// the inclusive cutoff. Aggregate each source separately to avoid multiplying
+// rows when an account has both transactions and transfers.
+const accountBalanceSQL = `
+ a.opening_balance_minor
+ + COALESCE((SELECT SUM(CASE WHEN t.type='income' THEN t.amount_minor ELSE -t.amount_minor END)
+             FROM transactions t WHERE t.user_id=$1 AND t.account_id=a.id AND t.occurred_at <= $2), 0)
+ + COALESCE((SELECT SUM(amount_minor) FROM transfers
+             WHERE user_id=$1 AND to_account_id=a.id AND occurred_at <= $2), 0)
+ - COALESCE((SELECT SUM(amount_minor) FROM transfers
+             WHERE user_id=$1 AND from_account_id=a.id AND occurred_at <= $2), 0)`
+
 const accountSelect = `
 SELECT a.id, a.user_id, a.name, a.type, a.currency, a.opening_balance_minor,
-       a.opening_balance_minor
-       + COALESCE(SUM(CASE WHEN t.type='income' THEN t.amount_minor ELSE -t.amount_minor END), 0)
-       + COALESCE((SELECT SUM(amount_minor) FROM transfers WHERE user_id=a.user_id AND to_account_id=a.id AND occurred_at<=now()),0)
-       - COALESCE((SELECT SUM(amount_minor) FROM transfers WHERE user_id=a.user_id AND from_account_id=a.id AND occurred_at<=now()),0) AS current_balance_minor,
+       ` + accountBalanceSQL + ` AS current_balance_minor,
        a.is_active, a.created_at, a.updated_at
-FROM accounts a LEFT JOIN transactions t ON t.account_id=a.id AND t.occurred_at<=now()
-WHERE a.user_id=$1`
+FROM accounts a WHERE a.user_id=$1`
 
 func scanAccount(row pgx.Row) (domain.Account, error) {
 	var a domain.Account
@@ -73,12 +81,16 @@ func scanAccount(row pgx.Row) (domain.Account, error) {
 }
 
 func (s *Store) ListAccounts(ctx context.Context, userID string, activeOnly bool) ([]domain.Account, error) {
+	return s.listAccountsAt(ctx, userID, activeOnly, time.Now())
+}
+
+func (s *Store) listAccountsAt(ctx context.Context, userID string, activeOnly bool, at time.Time) ([]domain.Account, error) {
 	q := accountSelect
 	if activeOnly {
 		q += " AND a.is_active=true"
 	}
-	q += " GROUP BY a.id ORDER BY a.created_at"
-	rows, err := s.db.Query(ctx, q, userID)
+	q += " ORDER BY a.created_at, a.id"
+	rows, err := s.db.Query(ctx, q, userID, at)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +107,7 @@ func (s *Store) ListAccounts(ctx context.Context, userID string, activeOnly bool
 }
 
 func (s *Store) GetAccount(ctx context.Context, userID, id string) (domain.Account, error) {
-	return scanAccount(s.db.QueryRow(ctx, accountSelect+" AND a.id=$2 GROUP BY a.id", userID, id))
+	return scanAccount(s.db.QueryRow(ctx, accountSelect+" AND a.id=$3", userID, time.Now(), id))
 }
 
 func (s *Store) CreateAccount(ctx context.Context, userID string, in CreateAccountInput) (domain.Account, error) {
@@ -322,7 +334,7 @@ func (s *Store) ListCategories(ctx context.Context, userID string) ([]domain.Cat
 }
 
 func (s *Store) Dashboard(ctx context.Context, userID string, now time.Time) (domain.Dashboard, error) {
-	accounts, err := s.ListAccounts(ctx, userID, true)
+	accounts, err := s.listAccountsAt(ctx, userID, true, now)
 	if err != nil {
 		return domain.Dashboard{}, err
 	}
@@ -346,7 +358,8 @@ func (s *Store) Dashboard(ctx context.Context, userID string, now time.Time) (do
 		value := math.Round(float64(result.NetWorthChange.AmountMinor)*10000/float64(monthBase)) / 100
 		result.NetWorthChange.Percent = &value
 	}
-	goals, err := s.ListGoals(ctx, userID, "active", now)
+	forecast := forecastFromLedger(ledgerAccounts, ledgerTransactions, 6, now)
+	goals, err := s.listGoals(ctx, userID, "active", now, result.NetWorthMinor, forecast.AverageMonthlyGrowthMinor)
 	if err != nil {
 		return result, err
 	}
@@ -354,10 +367,6 @@ func (s *Store) Dashboard(ctx context.Context, userID string, now time.Time) (do
 		goals = goals[:3]
 	}
 	result.ActiveGoals = goals
-	forecast, err := s.Forecast(ctx, userID, 6, now)
-	if err != nil {
-		return result, err
-	}
 	result.Forecast.AverageMonthlyGrowthMinor = forecast.AverageMonthlyGrowthMinor
 	result.Forecast.SixMonthsMinor = result.NetWorthMinor + forecast.AverageMonthlyGrowthMinor*6
 	result.Forecast.TwelveMonthsMinor = result.NetWorthMinor + forecast.AverageMonthlyGrowthMinor*12

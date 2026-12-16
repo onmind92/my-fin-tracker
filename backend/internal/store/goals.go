@@ -38,7 +38,7 @@ type rawGoal struct {
 }
 
 const goalSelect = `SELECT g.id,g.user_id,g.name,g.type,g.target_amount_minor,g.deadline,g.linked_account_id,a.name,g.manual_current_amount_minor,g.status,g.created_at,g.updated_at,
-CASE WHEN g.linked_account_id IS NULL THEN NULL ELSE a.opening_balance_minor + COALESCE((SELECT SUM(CASE WHEN t.type='income' THEN t.amount_minor ELSE -t.amount_minor END) FROM transactions t WHERE t.account_id=a.id AND t.occurred_at<=now()),0) END
+CASE WHEN a.id IS NOT NULL THEN ` + accountBalanceSQL + ` END
 FROM goals g LEFT JOIN accounts a ON a.id=g.linked_account_id AND a.user_id=g.user_id WHERE g.user_id=$1`
 
 func scanRawGoal(row pgx.Row) (rawGoal, error) {
@@ -84,8 +84,12 @@ func (s *Store) ListGoals(ctx context.Context, userID, status string, now time.T
 	if err != nil {
 		return nil, err
 	}
-	query := goalSelect + ` AND ($2='' OR g.status=$2) ORDER BY CASE g.status WHEN 'active' THEN 0 WHEN 'completed' THEN 1 ELSE 2 END,g.created_at DESC`
-	rows, err := s.db.Query(ctx, query, userID, status)
+	return s.listGoals(ctx, userID, status, now, netWorth, average)
+}
+
+func (s *Store) listGoals(ctx context.Context, userID, status string, now time.Time, netWorth, average int64) ([]domain.Goal, error) {
+	query := goalSelect + ` AND ($3='' OR g.status=$3) ORDER BY CASE g.status WHEN 'active' THEN 0 WHEN 'completed' THEN 1 ELSE 2 END,g.created_at DESC`
+	rows, err := s.db.Query(ctx, query, userID, now, status)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +106,7 @@ func (s *Store) ListGoals(ctx context.Context, userID, status string, now time.T
 }
 
 func (s *Store) GetGoal(ctx context.Context, userID, id string, now time.Time) (domain.Goal, error) {
-	raw, err := scanRawGoal(s.db.QueryRow(ctx, goalSelect+` AND g.id=$2`, userID, id))
+	raw, err := scanRawGoal(s.db.QueryRow(ctx, goalSelect+` AND g.id=$3`, userID, now, id))
 	if err != nil {
 		return domain.Goal{}, err
 	}

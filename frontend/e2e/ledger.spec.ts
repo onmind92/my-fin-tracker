@@ -37,7 +37,9 @@ test('a synthetic ledger survives navigation and stays separate after logout', a
   await button(page, 'По счёту').click()
   await page.getByLabel('Связанный счёт').selectOption({ label: 'Savings' })
   await button(page, 'Сохранить цель').click()
-  await expect(page.getByRole('heading', { name: 'Reserve' })).toBeVisible()
+  const goal = page.getByRole('article').filter({ hasText: 'Reserve' })
+  await expect(goal).toContainText('25,00')
+  await expect(goal).toContainText('25%')
 
   await button(page, 'Ещё').click()
   await button(page, 'Выйти').click()

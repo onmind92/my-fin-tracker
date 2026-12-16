@@ -137,6 +137,10 @@ func (s *Store) Forecast(ctx context.Context, userID string, requested int, now 
 	if err != nil {
 		return domain.Forecast{}, err
 	}
+	return forecastFromLedger(accounts, transactions, requested, now), nil
+}
+
+func forecastFromLedger(accounts []calculation.LedgerAccount, transactions []calculation.LedgerTransaction, requested int, now time.Time) domain.Forecast {
 	current := calculation.NetWorthAt(accounts, transactions, now)
 	currentMonth := monthStart(now)
 	earliest := currentMonth
@@ -162,7 +166,7 @@ func (s *Store) Forecast(ctx context.Context, userID string, requested int, now 
 		points := calculation.MonthlyCashFlow(transactions, currentMonth.AddDate(0, -actual, 0), currentMonth)
 		average = calculation.AverageCashFlow(points)
 	}
-	return calculation.Forecast(current, average, requested, actual, now), nil
+	return calculation.Forecast(current, average, requested, actual, now)
 }
 
 func monthDifference(from, to time.Time) int {
