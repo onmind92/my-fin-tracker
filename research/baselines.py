@@ -72,13 +72,15 @@ class Baseline:
         self.hours = fit([row.off_hours for row in train], method)
         self.gaps = fit([row.rapid for row in train if row.rapid is not None], method)
 
-    def score(self, row: Features, features: str) -> float:
+    def channels(self, row: Features) -> tuple[float, float, float | None]:
         amount = self.amounts[row.owner, row.category].score(row.amount)
+        gap = self.gaps.score(row.rapid) if row.rapid is not None else None
+        return amount, self.hours.score(row.off_hours), gap
+
+    def score(self, row: Features, features: str) -> float:
+        amount, hours, gap = self.channels(row)
         if features == "amount":
             return amount
         if features != "context":
             raise ValueError(f"unknown feature set {features}")
-        score = max(amount, self.hours.score(row.off_hours))
-        if row.rapid is not None:
-            score = max(score, self.gaps.score(row.rapid))
-        return score
+        return max(amount, hours) if gap is None else max(amount, hours, gap)
