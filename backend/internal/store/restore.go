@@ -45,6 +45,9 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if err = validateArchive(ctx, tx, data); err != nil {
+		return result, err
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO restore_imports(id,user_id,archive_id) VALUES($1,$2,$3)`, uuid.NewString(), userID, archiveID)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -57,7 +60,7 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 	for _, item := range data.Categories {
 		var id string
 		if item.UserID == nil {
-			err = tx.QueryRow(ctx, `SELECT id FROM categories WHERE id=$1 OR (user_id IS NULL AND lower(name)=lower($2) AND type=$3) ORDER BY (id=$1) DESC LIMIT 1`, item.ID, item.Name, item.Type).Scan(&id)
+			err = tx.QueryRow(ctx, `SELECT id FROM categories WHERE user_id IS NULL AND id=$1 AND lower(name)=lower($2) AND type=$3 FOR SHARE`, item.ID, item.Name, item.Type).Scan(&id)
 		} else {
 			err = tx.QueryRow(ctx, `SELECT id FROM categories WHERE user_id=$1 AND lower(name)=lower($2) AND type=$3`, userID, item.Name, item.Type).Scan(&id)
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -201,9 +204,11 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 		}
 		var transactionID *string
 		if item.TransactionID != nil {
-			if value, ok := transactionMap[*item.TransactionID]; ok {
-				transactionID = &value
+			value, err := mapped(transactionMap, *item.TransactionID, "execution transaction")
+			if err != nil {
+				return result, err
 			}
+			transactionID = &value
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO recurring_executions(id,recurring_transaction_id,user_id,scheduled_for,executed_at,transaction_id,status,error_message) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, uuid.NewString(), recurringID, userID, item.ScheduledFor, item.ExecutedAt, transactionID, item.Status, item.ErrorMessage)
 		if err != nil {

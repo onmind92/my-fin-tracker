@@ -130,6 +130,16 @@ projected_spend = spent / elapsed_days × total_days
 
 При нулевом elapsed period прогноз равен нулю, поэтому API не возвращает `NaN` или Infinity. Dashboard показывает первые три бюджета, полная страница доступна в navigation.
 
+## Schedule edits and import guarantees
+
+An edit locks the schedule against the worker. After a successful posting, the revised rule starts on its first matching local date strictly after the last posted day. A clock change cannot repeat a completed day. Unprocessed dates after that boundary remain eligible for catch-up. Existing duplicates are left untouched.
+
+Migration `000009_csv_receipts` adds an owner-scoped receipt for each confirmed upload. Run migrations before upgrading the API. Roll back the API before reverting this migration. Dropping receipts discards retry history and leaves ledger entries intact.
+
+Each analysis returns a replacement token within the original 15-minute window. Use the latest token and unchanged mapping to confirm valid row indexes. Changing the account, columns or timezone requires a fresh analysis. A retry of the same selection returns the committed count. A different selection on the same confirmed upload conflicts. A separate upload can intentionally import the same values. Receipts persist with the user, while preview data lives in one API process and expires on restart.
+
+Restore checks source ownership, canonical identifiers, links and category types at preview and again within the transaction. Exported private IDs are remapped to the destination user. Global categories must match the installed catalog by ID, name and type. Unrecognized or inconsistent archives require review before import. OpenAI Codex wrote the safeguards and the synthetic regression tests.
+
 ## CSV import и JSON restore
 
 CSV flow двухфазный: `POST /api/v1/import/csv/preview` загружает файл в short-lived memory session на 15 минут; повторный preview с mapping классифицирует строки как `new`, `possible_duplicate` или `invalid`; `POST /api/v1/import/csv/confirm` атомарно записывает только выбранные строки. Поддерживаются comma/semicolon, UTF-8 BOM, signed amounts и несколько форматов даты. Fingerprint использует user, account, timestamp, type, amount и description и является предупреждением, а не абсолютной гарантией.

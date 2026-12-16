@@ -131,10 +131,6 @@ func (s *Store) UpdateRecurring(ctx context.Context, userID, id string, in Recur
 	if in.LocalTime == "" {
 		in.LocalTime = "09:00"
 	}
-	current, err := s.GetRecurring(ctx, userID, id)
-	if err != nil {
-		return domain.RecurringTransaction{}, err
-	}
 	start, end, err := validateRecurring(in)
 	if err != nil {
 		return domain.RecurringTransaction{}, err
@@ -143,27 +139,56 @@ func (s *Store) UpdateRecurring(ctx context.Context, userID, id string, in Recur
 	if err = s.validateOptionalReferences(ctx, userID, in.TransactionType, accountID, in.CategoryID, true); err != nil {
 		return domain.RecurringTransaction{}, err
 	}
+	// Serialize edits with the worker before reading its progress.
+	timezone, err := s.GetUserTimezone(ctx, userID)
+	if err != nil {
+		return domain.RecurringTransaction{}, err
+	}
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return domain.RecurringTransaction{}, err
+	}
+	defer tx.Rollback(ctx)
+	current, err := scanRecurring(tx.QueryRow(ctx, recurringSelect+" AND r.id=$2 FOR UPDATE OF r", userID, id))
+	if err != nil {
+		return domain.RecurringTransaction{}, err
+	}
 	active := current.IsActive
 	if in.IsActive != nil {
 		active = *in.IsActive
 	}
 	nextRun := current.NextRunAt
 	if !sameDate(start, current.StartDate) || in.Frequency != current.Frequency || in.Interval != current.Interval || in.LocalTime != current.LocalTime {
-		timezone, timezoneErr := s.GetUserTimezone(ctx, userID)
-		if timezoneErr != nil {
-			return domain.RecurringTransaction{}, timezoneErr
-		}
 		nextRun, err = localSchedule(start, in.LocalTime, timezone)
 		if err != nil {
 			return domain.RecurringTransaction{}, err
 		}
+		var last *time.Time
+		err = tx.QueryRow(ctx, `SELECT max(scheduled_for) FROM (
+ SELECT scheduled_for FROM recurring_executions WHERE recurring_transaction_id=$1 AND status='success'
+ UNION ALL SELECT scheduled_for FROM transactions WHERE recurring_transaction_id=$1
+ ) AS completed`, id).Scan(&last)
+		if err != nil {
+			return domain.RecurringTransaction{}, err
+		}
+		if last != nil {
+			loc, err := time.LoadLocation(timezone)
+			if err != nil {
+				return domain.RecurringTransaction{}, err
+			}
+			anchor := nextRun.In(loc)
+			nextRun = recurrence.AfterCompletedDay(anchor, last.In(loc), in.Frequency, in.Interval).UTC()
+		}
 	}
-	tag, err := s.db.Exec(ctx, `UPDATE recurring_transactions SET transaction_type=$3,amount_minor=$4,account_id=$5,category_id=$6,description=$7,frequency=$8,interval_value=$9,start_date=$10,next_run_at=$11,end_date=$12,local_time=$13,is_active=$14,updated_at=now() WHERE user_id=$1 AND id=$2`, userID, id, in.TransactionType, in.AmountMinor, in.AccountID, in.CategoryID, in.Description, in.Frequency, in.Interval, start, nextRun, end, in.LocalTime, active)
+	tag, err := tx.Exec(ctx, `UPDATE recurring_transactions SET transaction_type=$3,amount_minor=$4,account_id=$5,category_id=$6,description=$7,frequency=$8,interval_value=$9,start_date=$10,next_run_at=$11,end_date=$12,local_time=$13,is_active=$14,updated_at=now() WHERE user_id=$1 AND id=$2`, userID, id, in.TransactionType, in.AmountMinor, in.AccountID, in.CategoryID, in.Description, in.Frequency, in.Interval, start, nextRun, end, in.LocalTime, active)
 	if err != nil {
 		return domain.RecurringTransaction{}, err
 	}
 	if tag.RowsAffected() == 0 {
 		return domain.RecurringTransaction{}, ErrNotFound
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return domain.RecurringTransaction{}, err
 	}
 	return s.GetRecurring(ctx, userID, id)
 }
