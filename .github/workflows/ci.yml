@@ -124,6 +124,10 @@ jobs:
           go run ./cmd/migrate up
           go run ./cmd/migrate down
           go run ./cmd/migrate up
+      - name: Restore a synthetic PostgreSQL backup to a fresh database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec -i "$POSTGRES_CONTAINER" sh -eu < scripts/recovery-drill.sh
       - name: Run real database and HTTP tests
         working-directory: backend
         env:
@@ -146,6 +150,11 @@ jobs:
       - name: Install headless Chromium
         working-directory: frontend
         run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Check the isolated portfolio demo in Chromium
+        working-directory: frontend
+        run: |
+          npm run build:portfolio
+          node portfolio/smoke.mjs
       - name: Build the PWA and test the ledger in Chromium
         working-directory: backend
         env:

@@ -3,6 +3,7 @@ backend/.env
 frontend/.env
 frontend/node_modules/
 frontend/dist/
+frontend/dist-portfolio/
 frontend/test-results/
 frontend/playwright-report/
 *.tsbuildinfo

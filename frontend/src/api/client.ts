@@ -1,3 +1,4 @@
+import { t } from '../lib/language'
 import type { Account, AccountType, AuthResponse, Budget, BudgetInput, CashFlowPoint, Category, CategoryExpense, CSVMapping, CSVPreview, Dashboard, Forecast, Goal, GoalInput, NetWorthPoint, QuickParseResult, RecurringExecution, RecurringInput, RecurringTransaction, RestorePreview, TemplateInput, Transaction, TransactionInput, TransactionTemplate, Transfer, TransferInput, User } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
@@ -18,11 +19,11 @@ async function send<T>(path: string, options: RequestInit, read: (response: Resp
     ...options,
     credentials: 'include',
     headers,
-  }).catch(() => { throw new Error('Нет соединения. Изменения не сохранены.') })
+  }).catch(() => { throw new Error(t('Нет соединения. Изменения не сохранены.')) })
   if (session !== owner) throw new DOMException('Session changed', 'AbortError')
   if (response.status === 401) unauthorizedHandler()
   if (!response.ok) {
-    const payload = await response.json().catch(() => ({ error: 'Не удалось выполнить запрос' }))
+    const payload = await response.json().catch(() => ({ error: t('Не удалось выполнить запрос') }))
     throw new Error(payload.error || `HTTP ${response.status}`)
   }
   if (response.status === 204) return undefined as T

@@ -1,3 +1,4 @@
+import { t } from '../lib/language'
 import { CreditCard } from 'lucide-react'
 import type { Account } from '../api/types'
 import { Empty } from '../components/Empty'
@@ -18,7 +19,7 @@ export function AccountsPage({ accounts, onAdd }: { accounts: Account[]; onAdd: 
             <span
               className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${account.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
             >
-              {account.is_active ? 'Активен' : 'Неактивен'}
+              {account.is_active ? t('Активен') : t('Неактивен')}
             </span>
           </div>
           <h2 className="mt-5 font-bold">{account.name}</h2>
@@ -29,7 +30,7 @@ export function AccountsPage({ accounts, onAdd }: { accounts: Account[]; onAdd: 
             {money(account.current_balance_minor)}
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Начальный баланс: {money(account.opening_balance_minor)}
+            {t('Начальный баланс:')} {money(account.opening_balance_minor)}
           </p>
         </article>
       ))}
@@ -37,9 +38,9 @@ export function AccountsPage({ accounts, onAdd }: { accounts: Account[]; onAdd: 
   ) : (
     <div className="card">
       <Empty
-        title="Счетов пока нет"
-        text="Создайте первый счёт, чтобы начать вести финансы."
-        action="Создать счёт"
+        title={t('Счетов пока нет')}
+        text={t('Создайте первый счёт, чтобы начать вести финансы.')}
+        action={t('Создать счёт')}
         onAction={onAdd}
       />
     </div>

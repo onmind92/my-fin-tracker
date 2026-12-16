@@ -1,3 +1,4 @@
+import { t, locale } from '../lib/language'
 import { lazy } from 'react'
 import { ArrowDownLeft, ArrowUpRight, CreditCard, Flag, Landmark, RefreshCw, TrendingUp } from 'lucide-react'
 import type { Account, Dashboard, NetWorthPoint } from '../api/types'
@@ -27,31 +28,31 @@ export function DashboardPage({
 }) {
   if (!data) return null
   const changeSign = data.net_worth_change.amount_minor >= 0 ? '+' : ''
-  const changeText = `${changeSign}${money(data.net_worth_change.amount_minor)}${data.net_worth_change.percent != null ? ` · ${changeSign}${data.net_worth_change.percent.toLocaleString('ru-RU')}%` : ''} за месяц`
+  const changeText = `${changeSign}${money(data.net_worth_change.amount_minor)}${data.net_worth_change.percent != null ? ` · ${changeSign}${data.net_worth_change.percent.toLocaleString(locale())}%` : ''} ${t('за месяц')}`
   return (
     <div className="space-y-6">
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
           className="bg-forest text-white"
-          label="Общий капитал"
+          label={t('Общий капитал')}
           value={money(data.net_worth_minor)}
           subtitle={changeText}
           icon={<Landmark size={19} />}
         />
         <Metric
-          label="Доход за месяц"
+          label={t('Доход за месяц')}
           value={money(data.month.income_minor)}
           valueClass="text-emerald-700"
           icon={<ArrowDownLeft size={19} />}
         />
         <Metric
-          label="Расход за месяц"
+          label={t('Расход за месяц')}
           value={money(data.month.expense_minor)}
           valueClass="text-rose-600"
           icon={<ArrowUpRight size={19} />}
         />
         <Metric
-          label="Денежный поток"
+          label={t('Денежный поток')}
           value={money(data.month.cash_flow_minor)}
           valueClass={data.month.cash_flow_minor >= 0 ? 'text-emerald-700' : 'text-rose-600'}
           icon={<RefreshCw size={18} />}
@@ -60,13 +61,13 @@ export function DashboardPage({
       <NetWorthChart data={history} range={range} onRangeChange={onRangeChange} />
       {data.budget_preview.length > 0 && (
         <section className="card p-5">
-          <h2 className="font-bold">Бюджеты</h2>
+          <h2 className="font-bold">{t('Бюджеты')}</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             {data.budget_preview.map((budget) => (
               <div key={budget.id} className="rounded-xl bg-slate-50 p-3">
                 <div className="flex justify-between text-sm">
                   <b>{budget.category_name}</b>
-                  <span>{budget.usage_percent.toLocaleString('ru-RU')}%</span>
+                  <span>{budget.usage_percent.toLocaleString(locale())}%</span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200">
                   <div
@@ -83,8 +84,8 @@ export function DashboardPage({
         <section className="card p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="font-bold">Активные цели</h2>
-              <p className="mt-1 text-xs text-slate-500">Прогресс обновляется вместе с балансами</p>
+              <h2 className="font-bold">{t('Активные цели')}</h2>
+              <p className="mt-1 text-xs text-slate-500">{t('Прогресс обновляется вместе с балансами')}</p>
             </div>
             <Flag size={18} className="text-slate-400" />
           </div>
@@ -95,14 +96,14 @@ export function DashboardPage({
               ))}
             </div>
           ) : (
-            <p className="py-10 text-center text-sm text-slate-500">Активных целей пока нет</p>
+            <p className="py-10 text-center text-sm text-slate-500">{t('Активных целей пока нет')}</p>
           )}
         </section>
         <section className="card p-5">
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="font-bold">Прогноз капитала</h2>
-              <p className="mt-1 text-xs text-slate-500">При текущем среднем темпе</p>
+              <h2 className="font-bold">{t('Прогноз капитала')}</h2>
+              <p className="mt-1 text-xs text-slate-500">{t('При текущем среднем темпе')}</p>
             </div>
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-mint text-forest">
               <TrendingUp size={19} />
@@ -113,28 +114,28 @@ export function DashboardPage({
           >
             {data.forecast.average_monthly_growth_minor >= 0 ? '+' : ''}
             {money(data.forecast.average_monthly_growth_minor)}
-            <span className="text-sm font-medium text-slate-400">/мес</span>
+            <span className="text-sm font-medium text-slate-400">{t('/мес')}</span>
           </p>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs text-slate-500">Через 6 месяцев</p>
+              <p className="text-xs text-slate-500">{t('Через 6 месяцев')}</p>
               <p className="mt-2 font-bold">{money(data.forecast.six_months_minor)}</p>
             </div>
             <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs text-slate-500">Через 12 месяцев</p>
+              <p className="text-xs text-slate-500">{t('Через 12 месяцев')}</p>
               <p className="mt-2 font-bold">{money(data.forecast.twelve_months_minor)}</p>
             </div>
           </div>
           <button onClick={onOpenAnalytics} className="mt-5 text-sm font-semibold text-emerald-800">
-            Подробная аналитика →
+            {t('Подробная аналитика →')}
           </button>
         </section>
       </div>
       <div className="grid gap-6 xl:grid-cols-[0.9fr_1.5fr]">
         <section className="card p-5">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-bold">Счета</h2>
-            <span className="text-xs text-slate-400">{data.accounts.length} активных</span>
+            <h2 className="font-bold">{t('Счета')}</h2>
+            <span className="text-xs text-slate-400">{data.accounts.length} {t('активных')}</span>
           </div>
           {data.accounts.length ? (
             <div className="space-y-2">
@@ -144,17 +145,17 @@ export function DashboardPage({
             </div>
           ) : (
             <Empty
-              title="Создайте первый счёт"
-              text="Добавьте карту, наличные или накопительный счёт."
-              action="Создать счёт"
+              title={t('Создайте первый счёт')}
+              text={t('Добавьте карту, наличные или накопительный счёт.')}
+              action={t('Создать счёт')}
               onAction={onAddAccount}
             />
           )}
         </section>
         <section className="card p-5">
           <div className="mb-1 flex items-center justify-between">
-            <h2 className="font-bold">Последние операции</h2>
-            <span className="text-xs text-slate-400">последние 8</span>
+            <h2 className="font-bold">{t('Последние операции')}</h2>
+            <span className="text-xs text-slate-400">{t('последние 8')}</span>
           </div>
           <TransactionList items={data.recent_transactions} compact />
         </section>

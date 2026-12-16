@@ -1,6 +1,10 @@
 # Personal Finance Tracker
 
-A Go and PostgreSQL ledger with a React and TypeScript dashboard. Track income and expenses, move money between accounts, schedule recurring entries, set budgets and follow savings goals. The app uses RUB and a Russian interface. The documentation and demo walkthrough are in English.
+A Go and PostgreSQL ledger with a React and TypeScript dashboard. Track income and expenses, move money between accounts, schedule recurring entries, set budgets and follow savings goals. The app uses RUB. Switch between English and Russian at login or in the dashboard. Quick entry accepts examples such as `coffee 350` and `такси 740 вчера`.
+
+**[Try the public demo](https://fin-tracker-research.determinedgown.chatgpt.site) · [Read the study (PDF)](output/pdf/expense-anomalies.pdf) · [Portfolio walkthrough](docs/portfolio.md) · [Architecture review](docs/architecture-audit.md)**
+
+The public demo opens in English on first use. Compare two detectors, reveal synthetic labels and try a transfer. The browser holds changes in memory until reset, reload or 15 minutes after starting the demo. Language preference can persist. The hosted version has no connection to the ledger API. Use the local setup below for account creation, imports and persistent review decisions within a demo session.
 
 **[Architecture and schema](docs/architecture.md) · [HTTP API](docs/api.md) · [Setup, testing and recovery](docs/operations.md)**
 
@@ -51,7 +55,7 @@ Try adding a fictional expense and switching between chart ranges. Restart the d
 
 ## Review unusual expenses
 
-Open **Отклонения → Демо** after signing in. The comparison replays a synthetic test history with 207 expenses. Ten purchases crossed at least one detector's threshold. Select a row to compare both scores, inspect the explanation and reveal the generator label. Mark an expected purchase with **Ожидаемый**, then find it under **Ожидаемые** and choose **Вернуть к проверке** to undo.
+Open **Alerts → Demo** (**Отклонения → Демо**) after signing in. The comparison replays a synthetic test history with 207 expenses. Ten purchases crossed at least one detector's threshold. Select a row to compare both scores, inspect the explanation and reveal the generator label. Mark an expected purchase with **Ожидаемый**, then find it under **Ожидаемые** and choose **Вернуть к проверке** to undo.
 
 ![Synthetic review showing a night purchase and two detector thresholds](docs/review.png)
 

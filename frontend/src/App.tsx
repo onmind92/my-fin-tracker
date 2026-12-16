@@ -1,3 +1,4 @@
+import { t, useLanguage } from './lib/language'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { WifiOff } from 'lucide-react'
 import { api, setCSRFToken, setUnauthorizedHandler } from './api/client'
@@ -17,6 +18,7 @@ function signalSessionChange() {
 }
 
 export default function App() {
+  useLanguage()
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [online, setOnline] = useState(navigator.onLine)
@@ -80,10 +82,9 @@ export default function App() {
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-100 text-amber-700">
             <WifiOff />
           </div>
-          <h1 className="mt-4 text-xl font-bold">Нет соединения</h1>
+          <h1 className="mt-4 text-xl font-bold">{t('Нет соединения')}</h1>
           <p className="mt-2 max-w-sm text-sm text-slate-500">
-            Статические файлы доступны offline, но для безопасной проверки сессии и финансовых данных
-            требуется сеть.
+            {t('Статические файлы доступны offline, но для безопасной проверки сессии и финансовых данных требуется сеть.')}
           </p>
         </div>
       </main>

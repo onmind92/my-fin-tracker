@@ -13,6 +13,9 @@ func TestParserExamples(t *testing.T) {
 		amount               int64
 		yesterday            bool
 	}{
+		{"Coffee 350.50", "expense", "Food", 35050, false},
+		{"taxi 740 yesterday", "expense", "Transport", 74000, true},
+		{"salary 50000", "income", "Salary", 5000000, false},
 		{"кофе 350", "expense", "Food", 35000, false},
 		{"такси 740 вчера", "expense", "Transport", 74000, true},
 		{"зарплата 50000", "income", "Salary", 5000000, false},
@@ -55,4 +58,14 @@ func has(items []string, want string) bool {
 		}
 	}
 	return false
+}
+func TestEnglishAccountHints(t *testing.T) {
+	catalog := testCatalog()
+	catalog.Accounts = []Account{{"a", "Wallet", "cash", true}, {"b", "Everyday", "card", true}}
+	for hint, id := range map[string]string{"cash": "a", "card": "b"} {
+		tx := Parse("coffee 350 yesterday "+hint, catalog, time.Now()).Transaction
+		if tx.AccountID == nil || *tx.AccountID != id || tx.Description != "coffee "+hint {
+			t.Fatalf("%q: %+v", hint, tx)
+		}
+	}
 }

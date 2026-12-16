@@ -1,3 +1,4 @@
+import { t } from '../lib/language'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type {
@@ -88,7 +89,7 @@ export function useLedger(user: User) {
       )
       .catch((err: unknown) => {
         if (request === revision.current)
-          setError(err instanceof Error ? err.message : 'Не удалось загрузить данные')
+          setError(err instanceof Error ? err.message : t('Не удалось загрузить данные'))
       })
       .finally(() => {
         if (request === revision.current) setLoading(false)

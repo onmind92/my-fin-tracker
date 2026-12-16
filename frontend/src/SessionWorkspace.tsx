@@ -1,3 +1,5 @@
+import { LanguageSwitch } from './components/LanguageSwitch'
+import { t } from './lib/language'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   BarChart3,
@@ -148,61 +150,61 @@ export function SessionWorkspace({
     else await api.createTransaction(input)
     setTransactionOpen(false)
     setEditingTransaction(undefined)
-    notify(editingTransaction ? 'Операция обновлена' : 'Операция добавлена')
+    notify(editingTransaction ? t('Операция обновлена') : t('Операция добавлена'))
     await load()
   }
   async function addAccount(input: Parameters<typeof api.createAccount>[0]) {
     await api.createAccount(input)
     setAccountOpen(false)
-    notify('Счёт создан')
+    notify(t('Счёт создан'))
     await load()
   }
   async function removeTransaction(id: string) {
-    if (!window.confirm('Удалить эту операцию? Баланс будет пересчитан.')) return
+    if (!window.confirm(t('Удалить эту операцию? Баланс будет пересчитан.'))) return
     await api.deleteTransaction(id)
     setTransactionOpen(false)
     setEditingTransaction(undefined)
-    notify('Операция удалена')
+    notify(t('Операция удалена'))
     await load()
   }
   async function saveTransfer(input: TransferInput) {
     await api.createTransfer(input)
     setTransferOpen(false)
-    notify('Перевод выполнен')
+    notify(t('Перевод выполнен'))
     await load()
   }
   async function removeTransfer(id: string) {
-    if (!window.confirm('Удалить перевод? Оба баланса будут пересчитаны.')) return
+    if (!window.confirm(t('Удалить перевод? Оба баланса будут пересчитаны.'))) return
     await api.deleteTransfer(id)
     await load()
   }
   async function createBudget(input: BudgetInput) {
     await api.createBudget(input)
-    notify('Бюджет создан')
+    notify(t('Бюджет создан'))
     await load()
   }
   async function deleteBudget(id: string) {
     await api.deleteBudget(id)
-    notify('Бюджет архивирован')
+    notify(t('Бюджет архивирован'))
     await load()
   }
   async function createTemplate(input: TemplateInput) {
     const item = await api.createTemplate(input)
     setTemplates((current) => [item, ...current])
-    notify('Шаблон сохранён')
+    notify(t('Шаблон сохранён'))
   }
   async function saveGoal(input: GoalInput) {
     if (editingGoal) await api.updateGoal(editingGoal.id, input)
     else await api.createGoal(input)
     setGoalOpen(false)
     setEditingGoal(undefined)
-    notify(editingGoal ? 'Цель обновлена' : 'Цель создана')
+    notify(editingGoal ? t('Цель обновлена') : t('Цель создана'))
     await load()
   }
   async function archiveGoal(goal: Goal) {
-    if (!window.confirm(`Архивировать цель «${goal.name}»?`)) return
+    if (!window.confirm(`${t('Архивировать цель «')}${goal.name}»?`)) return
     await api.archiveGoal(goal.id)
-    notify('Цель архивирована')
+    notify(t('Цель архивирована'))
     await load()
   }
   function editGoal(goal: Goal) {
@@ -233,7 +235,7 @@ export function SessionWorkspace({
     else await api.createRecurring(input)
     setRecurringOpen(false)
     setEditingRecurring(undefined)
-    notify(editingRecurring ? 'Расписание обновлено' : 'Регулярная операция создана')
+    notify(editingRecurring ? t('Расписание обновлено') : t('Регулярная операция создана'))
     await load()
   }
   async function toggleRecurring(item: RecurringTransaction) {
@@ -255,7 +257,7 @@ export function SessionWorkspace({
       }
       await api.updateRecurring(item.id, input)
     }
-    notify(item.is_active ? 'Расписание приостановлено' : 'Расписание возобновлено')
+    notify(item.is_active ? t('Расписание приостановлено') : t('Расписание возобновлено'))
     await load()
   }
   async function logout() {
@@ -263,21 +265,21 @@ export function SessionWorkspace({
       await api.logout()
       endSession()
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Не удалось выйти')
+      notify(err instanceof Error ? err.message : t('Не удалось выйти'))
     }
   }
 
   const titles: Record<Page, [string, string]> = {
-    anomalies: ['Анализ расходов', 'Проверяйте необычные покупки и отмечайте ожидаемые расходы'],
-    dashboard: ['Обзор', 'Ваши финансы сегодня'],
-    goals: ['Цели', 'Двигайтесь к важному в понятном темпе'],
-    analytics: ['Аналитика', 'История и прозрачная проекция капитала'],
-    recurring: ['Регулярные', 'Автоматические операции по расписанию'],
-    accounts: ['Счета', 'Все ваши деньги в одном месте'],
-    transactions: ['Операции', 'Операции и переводы между счетами'],
-    budgets: ['Бюджеты', 'Месячные лимиты по категориям'],
-    data: ['Импорт', 'CSV и восстановление backup'],
-    settings: ['Настройки', 'Аккаунт, timezone и экспорт данных'],
+    anomalies: [t('Анализ расходов'), t('Проверяйте необычные покупки и отмечайте ожидаемые расходы')],
+    dashboard: [t('Обзор'), t('Ваши финансы сегодня')],
+    goals: [t('Цели'), t('Двигайтесь к важному в понятном темпе')],
+    analytics: [t('Аналитика'), t('История и прозрачная проекция капитала')],
+    recurring: [t('Регулярные'), t('Автоматические операции по расписанию')],
+    accounts: [t('Счета'), t('Все ваши деньги в одном месте')],
+    transactions: [t('Операции'), t('Операции и переводы между счетами')],
+    budgets: [t('Бюджеты'), t('Месячные лимиты по категориям')],
+    data: [t('Импорт'), t('CSV и восстановление backup')],
+    settings: [t('Настройки'), t('Аккаунт, timezone и экспорт данных')],
   }
 
   return (
@@ -288,8 +290,8 @@ export function SessionWorkspace({
             <Landmark size={20} />
           </div>
           <div>
-            <p className="font-bold tracking-tight">Финансы</p>
-            <p className="text-[11px] text-slate-400">личный трекер</p>
+            <p className="font-bold tracking-tight">{t('Финансы')}</p>
+            <p className="text-[11px] text-slate-400">{t('личный трекер')}</p>
           </div>
         </div>
         <nav className="flex w-full justify-start gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
@@ -297,74 +299,74 @@ export function SessionWorkspace({
             active={page === 'dashboard'}
             onClick={() => setPage('dashboard')}
             icon={<LayoutDashboard size={19} />}
-            label="Обзор"
+            label={t('Обзор')}
           />
           <NavButton
             active={page === 'goals'}
             onClick={() => setPage('goals')}
             icon={<Flag size={19} />}
-            label="Цели"
+            label={t('Цели')}
           />
           <NavButton
             active={page === 'analytics'}
             onClick={() => setPage('analytics')}
             icon={<BarChart3 size={19} />}
-            label="Аналитика"
+            label={t('Аналитика')}
           />
           <NavButton
             active={page === 'anomalies'}
             onClick={() => setPage('anomalies')}
             icon={<ScanSearch size={19} />}
-            label="Отклонения"
+            label={t('Отклонения')}
           />
           <NavButton
             active={page === 'recurring'}
             onClick={() => setPage('recurring')}
             icon={<CalendarClock size={19} />}
-            label="Регулярные"
+            label={t('Регулярные')}
           />
           <NavButton
             active={page === 'accounts'}
             onClick={() => setPage('accounts')}
             icon={<WalletCards size={19} />}
-            label="Счета"
+            label={t('Счета')}
           />
           <NavButton
             active={page === 'transactions'}
             onClick={() => setPage('transactions')}
             icon={<List size={19} />}
-            label="Операции"
+            label={t('Операции')}
           />
           <NavButton
             active={page === 'budgets'}
             onClick={() => setPage('budgets')}
             icon={<PiggyBank size={19} />}
-            label="Бюджеты"
+            label={t('Бюджеты')}
           />
           <NavButton
             active={page === 'data'}
             onClick={() => setPage('data')}
             icon={<Upload size={19} />}
-            label="Импорт"
+            label={t('Импорт')}
           />
           <NavButton
             active={page === 'settings'}
             onClick={() => setPage('settings')}
             icon={<Settings size={19} />}
-            label="Ещё"
+            label={t('Ещё')}
           />
         </nav>
         <div className="mt-auto hidden rounded-2xl bg-mint p-4 lg:block">
-          <p className="text-xs font-semibold text-emerald-900">Быстрый ввод</p>
+          <p className="text-xs font-semibold text-emerald-900">{t('Быстрый ввод')}</p>
           <p className="mt-1 text-xs leading-relaxed text-emerald-800/70">
-            <kbd className="rounded bg-white/70 px-1.5 py-0.5">N</kbd> или{' '}
-            <kbd className="rounded bg-white/70 px-1.5 py-0.5">Ctrl K</kbd> · E расход · I доход
+            <kbd className="rounded bg-white/70 px-1.5 py-0.5">N</kbd> {t('или')}{' '}
+            <kbd className="rounded bg-white/70 px-1.5 py-0.5">Ctrl K</kbd> {t('· E расход · I доход')}
           </p>
         </div>
       </aside>
       <main className="min-w-0 px-4 pb-28 pt-6 sm:px-7 lg:px-10 lg:pb-12 lg:pt-9 xl:px-14">
         <div className="mx-auto max-w-6xl">
-          <header className="mb-7 flex items-center justify-between gap-4">
+          <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
                 Personal finance
@@ -372,43 +374,46 @@ export function SessionWorkspace({
               <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{titles[page][0]}</h1>
               <p className="mt-1 text-sm text-slate-500">{titles[page][1]}</p>
             </div>
-            {!['analytics', 'anomalies', 'settings', 'budgets', 'data'].includes(page) && (
-              <button
-                onClick={() =>
-                  page === 'accounts'
-                    ? setAccountOpen(true)
-                    : page === 'goals'
-                      ? createGoal()
-                      : page === 'recurring'
-                        ? createRecurring()
-                        : openQuick('expense')
-                }
-                className="flex shrink-0 items-center gap-2 rounded-xl bg-forest px-3.5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 sm:px-4"
-              >
-                <Plus size={18} />
-                <span className="hidden sm:inline">
-                  {page === 'accounts'
-                    ? 'Новый счёт'
-                    : page === 'goals'
-                      ? 'Новая цель'
-                      : page === 'recurring'
-                        ? 'Новое расписание'
-                        : 'Добавить операцию'}
-                </span>
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              <LanguageSwitch />
+              {!['analytics', 'anomalies', 'settings', 'budgets', 'data'].includes(page) && (
+                <button
+                  onClick={() =>
+                    page === 'accounts'
+                      ? setAccountOpen(true)
+                      : page === 'goals'
+                        ? createGoal()
+                        : page === 'recurring'
+                          ? createRecurring()
+                          : openQuick('expense')
+                  }
+                  className="flex shrink-0 items-center gap-2 rounded-xl bg-forest px-3.5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 sm:px-4"
+                >
+                  <Plus size={18} />
+                  <span className="hidden sm:inline">
+                    {page === 'accounts'
+                      ? t('Новый счёт')
+                      : page === 'goals'
+                        ? t('Новая цель')
+                        : page === 'recurring'
+                          ? t('Новое расписание')
+                          : t('Добавить операцию')}
+                  </span>
+                </button>
+              )}
+            </div>
           </header>
           {!online && (
             <div className="mb-5 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
               <WifiOff size={17} />
-              Нет сети. Просмотр доступен частично, изменения не будут сохранены.
+              {t('Нет сети. Просмотр доступен частично, изменения не будут сохранены.')}
             </div>
           )}
           {error && (
             <div className="mb-6 flex items-center justify-between rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               <span>{error}</span>
               <button onClick={() => void load()} className="flex items-center gap-1 font-semibold">
-                <RefreshCw size={15} /> Повторить
+                <RefreshCw size={15} /> {t('Повторить')}
               </button>
             </div>
           )}
@@ -523,7 +528,7 @@ export function SessionWorkspace({
         <button
           onClick={() => openQuick('expense')}
           className="safe-fab fixed right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-forest text-white shadow-xl lg:hidden"
-          aria-label="Добавить операцию"
+          aria-label={t('Добавить операцию')}
         >
           <Plus size={24} />
         </button>

@@ -87,3 +87,9 @@ The Workbox-specific glob override updates a build dependency outside the upstre
 Application export is a user-level archive. Use PostgreSQL tools for full database recovery. Set `DATABASE_URL` and `BACKUP_FILE` in a trusted environment, then run `make db-backup`. It uses `pg_dump` in custom format. Keep backups private and outside version control.
 
 **Destructive restore.** Set `RESTORE_DATABASE_URL` to a separate disposable target and verify its identity before running `make db-restore` with the same `BACKUP_FILE`. It runs `pg_restore --clean --if-exists --exit-on-error`, which drops matching target objects. Check migration state, login and balances on the restored copy before planning any cutover. Schedule recovery drills and managed backups separately.
+
+### What the CI recovery drill verifies
+
+After migration, [GitHub Actions](../.github/workflows/ci.yml) runs the [drill](../scripts/recovery-drill.sh) inside a disposable PostgreSQL 16 service. It clones the empty migrated database, creates a fictional owner, account, expense and linked review decision, writes a custom-format dump and restores into a second new database. The test checks migration state, ownership links, the remaining 37,655 minor units and the verdict. The service disappears at job teardown.
+
+The drill uses a single transaction on an empty destination. It leaves the Makefile's destructive cleanup path untested. User JSON export omits feedback. Full database dumps contain feedback, session records and credentials in hashed form. A passing run establishes that this fixture round-trips. It cannot verify backup scheduling, retention or recovery time on a deployed server.
