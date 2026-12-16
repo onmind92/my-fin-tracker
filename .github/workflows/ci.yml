@@ -43,8 +43,7 @@ jobs:
       - run: go vet -tags=integration,browser ./...
       - run: go test -race -count=1 -cover ./...
       - run: go build ./...
-      - name: Report existing Go advisories
-        continue-on-error: true
+      - name: Check Go call paths
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.4.0 ./...
 
   application:
@@ -99,9 +98,8 @@ jobs:
       - name: Install locked frontend dependencies
         working-directory: frontend
         run: npm ci --no-audit
-      - name: Report existing npm advisories
+      - name: Check high and critical npm advisories
         working-directory: frontend
-        continue-on-error: true
         run: npm audit --package-lock-only --audit-level=high
       - name: Lint the frontend
         working-directory: frontend

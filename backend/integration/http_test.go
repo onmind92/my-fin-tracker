@@ -48,6 +48,9 @@ func send(t *testing.T, h http.Handler, session httpSession, method, path, body 
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
+	if w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("API response must opt out of caching")
+	}
 	if w.Code != want {
 		t.Fatalf("%s %s: got HTTP %d, want %d", method, path, w.Code, want)
 	}

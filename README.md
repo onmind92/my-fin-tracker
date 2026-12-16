@@ -64,7 +64,7 @@ Recurring schedule хранит `local_time`. Worker загружает timezone
 
 ## Локальный запуск
 
-Нужны Go 1.23+, Node.js 20+, npm и PostgreSQL. Самый простой путь к БД — Docker Compose.
+Use Go 1.25 or newer, Node.js 24, npm and PostgreSQL. The development Compose service binds PostgreSQL to IPv4 loopback only. The API uses the direct peer address for its authentication rate limit. Requests through a shared proxy share a limit. Configure per-client limits at a trusted ingress before a public deployment.
 
 ```bash
 cp .env.example .env
@@ -161,7 +161,7 @@ Service worker кэширует только application shell и статиче
 
 ## Tests and continuous integration
 
-The [engineering checks](.github/workflows/ci.yml) run on pull requests and pushes to `master`. The two jobs cover Go formatting, module integrity, vet, race-enabled unit tests, compilation, PostgreSQL, HTTP, lint, a production PWA build and a Chromium smoke test. Advisory checks remain visible but non-blocking while the existing findings are triaged. CI uses Go 1.27.5, Node 24.24.0 and PostgreSQL 16. Use the committed npm lockfile.
+The [engineering checks](.github/workflows/ci.yml) run on pull requests and pushes to `master`. The two jobs cover Go formatting, module integrity, vet, race-enabled unit tests, compilation, PostgreSQL, HTTP, lint, a production PWA build and a Chromium smoke test. A failed Go symbol scan or a high or critical npm finding fails its job. Use the recommended Go 1.27.5 toolchain for checks and releases. CI uses Go 1.27.5, Node 24.24.0 and PostgreSQL 16. Use the committed npm lockfile.
 
 ```bash
 cd backend
@@ -173,6 +173,12 @@ npm ci
 npm run lint
 npm run build
 ```
+
+### Dependency review
+
+On 2026-12-16 the local Go 1.27.5 symbol scan reported zero affected call paths. It still reported advisories elsewhere in the dependency graph. The older 1.27.1 toolchain reported standard library findings. The updated npm lockfile returned zero advisories. These are dated scanner observations, not a deployment assessment. Re-run both checks on each dependency change.
+
+The Workbox-only glob override updates a build dependency outside its upstream range. Revisit it on every Workbox upgrade and remove it when the default resolver selects a patched version. Verify the generated worker's precache after upgrades. OpenAI Codex prepared this dependency review and the CI changes.
 
 ### Database and browser tests
 

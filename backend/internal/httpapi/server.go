@@ -33,7 +33,7 @@ type Server struct {
 func New(st *store.Store, authService *auth.Service, log *slog.Logger, origin string, cookieSecure bool, cookieSameSite, metricsToken string, metrics *observability.Registry) http.Handler {
 	s := &Server{store: st, auth: authService, log: log, origin: strings.TrimRight(origin, "/"), cookieSecure: cookieSecure, cookieSameSite: parseSameSite(cookieSameSite, cookieSecure), authLimiter: newRateLimiter(10, time.Minute), imports: newImportSessions(), metrics: metrics}
 	r := chi.NewRouter()
-	r.Use(s.requestID, middleware.RealIP, middleware.Recoverer, s.observe, s.securityHeaders, s.cors)
+	r.Use(s.requestID, middleware.Recoverer, s.observe, s.securityHeaders, s.cors)
 	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
