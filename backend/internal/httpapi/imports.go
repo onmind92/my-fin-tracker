@@ -17,10 +17,13 @@ import (
 )
 
 type importSession struct {
-	UserID, Kind string
-	Expires      time.Time
-	CSV          []byte
-	Archive      *exportdata.Archive
+	UserID, Kind       string
+	Expires            time.Time
+	CSV                []byte
+	UploadID, Timezone string
+	Mapping            importdata.Mapping
+	Rows               map[int]store.ImportTransaction
+	Archive            *exportdata.Archive
 }
 type importSessions struct {
 	mu     sync.Mutex
@@ -48,10 +51,23 @@ func (m *importSessions) get(token, userID, kind string) (importSession, bool) {
 	defer m.mu.Unlock()
 	value, ok := m.values[token]
 	if !ok || value.UserID != userID || value.Kind != kind || value.Expires.Before(time.Now()) {
-		delete(m.values, token)
 		return importSession{}, false
 	}
 	return value, true
+}
+
+// Each analysis consumes the previous token without extending its lifetime.
+func (m *importSessions) revise(token string, value importSession) (string, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.values[token]; !ok || !time.Now().Before(value.Expires) {
+		return "", false
+	}
+	delete(m.values, token)
+	next := uuid.NewString()
+	m.values[next] = value
+	time.AfterFunc(time.Until(value.Expires), func() { m.remove(next) })
+	return next, true
 }
 func (m *importSessions) remove(token string) {
 	m.mu.Lock()
@@ -94,6 +110,9 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 		}
 		parsed, issues := importdata.Parse(headers, rows, request.Mapping, userNow(r).Location())
 		preview := make([]csvRowPreview, 0, len(rows))
+		session.Mapping = request.Mapping
+		session.Timezone = currentAuth(r).User.Timezone
+		session.Rows = make(map[int]store.ImportTransaction)
 		seen := map[int]bool{}
 		account, accountErr := s.store.GetAccount(r.Context(), userID(r), request.Mapping.AccountID)
 		if accountErr != nil || !account.IsActive {
@@ -125,6 +144,9 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 					status = "possible_duplicate"
 				}
 			}
+			if status != "invalid" {
+				session.Rows[item.Index] = input
+			}
 			preview = append(preview, csvRowPreview{Index: item.Index, Date: item.Date, Type: item.Type, AmountMinor: item.AmountMinor, Description: item.Description, Category: item.Category, Status: status})
 		}
 		for index := range rows {
@@ -133,7 +155,12 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		sort.Slice(preview, func(i, j int) bool { return preview[i].Index < preview[j].Index })
-		writeJSON(w, http.StatusOK, map[string]any{"token": request.Token, "headers": headers, "rows": preview, "issues": issues})
+		token, ok := s.imports.revise(request.Token, session)
+		if !ok {
+			writeJSON(w, 410, map[string]string{"error": "import preview expired"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"token": token, "headers": headers, "rows": preview, "issues": issues})
 		return
 	}
 	data, err := readLimited(w, r)
@@ -146,7 +173,7 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, store.ValidationError{Message: err.Error()})
 		return
 	}
-	token := s.imports.put(importSession{UserID: userID(r), Kind: "csv", CSV: data})
+	token := s.imports.put(importSession{UserID: userID(r), Kind: "csv", UploadID: uuid.NewString(), CSV: data})
 	writeJSON(w, http.StatusOK, map[string]any{"token": token, "headers": headers, "rows": importdata.PreviewRows(rows, 10), "expires_in_seconds": 900})
 }
 func (s *Server) csvConfirm(w http.ResponseWriter, r *http.Request) {
@@ -163,39 +190,25 @@ func (s *Server) csvConfirm(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusGone, map[string]string{"error": "import preview expired"})
 		return
 	}
-	headers, rows, err := importdata.Read(session.CSV)
-	if err != nil {
-		s.fail(w, r, err)
+	if session.Rows == nil || session.Mapping != request.Mapping || session.Timezone != currentAuth(r).User.Timezone {
+		s.fail(w, r, store.ValidationError{Message: "repeat preview after changing mapping or timezone"})
 		return
 	}
-	parsed, _ := importdata.Parse(headers, rows, request.Mapping, userNow(r).Location())
-	selected := map[int]bool{}
-	for _, index := range request.RowIndexes {
-		selected[index] = true
-	}
-	items := []store.ImportTransaction{}
-	for _, item := range parsed {
-		if !selected[item.Index] {
-			continue
-		}
-		categoryID, resolveErr := s.store.ResolveImportCategory(r.Context(), userID(r), item.Category, item.Type)
-		if resolveErr != nil {
-			s.fail(w, r, resolveErr)
+	sort.Ints(request.RowIndexes)
+	items := make([]store.ImportTransaction, 0, len(request.RowIndexes))
+	for i, index := range request.RowIndexes {
+		item, valid := session.Rows[index]
+		if !valid || i > 0 && request.RowIndexes[i-1] == index {
+			s.fail(w, r, store.ValidationError{Message: "invalid or repeated row index"})
 			return
 		}
-		description := item.Description
-		input := store.ImportTransaction{SourceIndex: item.Index, AccountID: request.Mapping.AccountID, CategoryID: categoryID, Type: item.Type, AmountMinor: item.AmountMinor, OccurredAt: item.Date}
-		if description != "" {
-			input.Description = &description
-		}
-		items = append(items, input)
+		items = append(items, item)
 	}
-	count, err := s.store.ImportTransactions(r.Context(), userID(r), items)
+	count, err := s.store.ConfirmCSV(r.Context(), userID(r), session.UploadID, session.Timezone, items)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.imports.remove(request.Token)
 	writeJSON(w, http.StatusCreated, map[string]int{"imported": count})
 }
 func (s *Server) restorePreview(w http.ResponseWriter, r *http.Request) {
@@ -215,6 +228,10 @@ func (s *Server) restorePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err = uuid.Parse(archive.ArchiveID); err != nil {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid archive_id"})
+		return
+	}
+	if err = s.store.ValidateArchive(r.Context(), archive.Data); err != nil {
+		s.fail(w, r, err)
 		return
 	}
 	token := s.imports.put(importSession{UserID: userID(r), Kind: "restore", Archive: &archive})

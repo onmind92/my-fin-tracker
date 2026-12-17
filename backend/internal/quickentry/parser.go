@@ -40,14 +40,14 @@ var categoryRules = []struct {
 	Name, Type string
 	Words      []string
 }{
-	{"Salary", "income", []string{"зарплата", "зарплату", "оклад"}},
-	{"Freelance", "income", []string{"фриланс", "подработка", "гонорар"}},
-	{"Gift", "income", []string{"подарок", "подарили"}},
-	{"Food", "expense", []string{"кофе", "еда", "продукты", "продукт", "обед", "ужин", "завтрак", "кафе", "ресторан"}},
-	{"Transport", "expense", []string{"такси", "метро", "автобус", "транспорт", "бензин"}},
-	{"Shopping", "expense", []string{"покупка", "покупки", "магазин", "одежда"}},
-	{"Entertainment", "expense", []string{"кино", "развлечения", "концерт", "игра"}},
-	{"Health", "expense", []string{"аптека", "врач", "здоровье", "лекарства"}},
+	{"Salary", "income", []string{"salary", "payday", "зарплата", "зарплату", "оклад"}},
+	{"Freelance", "income", []string{"freelance", "фриланс", "подработка", "гонорар"}},
+	{"Gift", "income", []string{"gift", "подарок", "подарили"}},
+	{"Food", "expense", []string{"coffee", "food", "groceries", "lunch", "dinner", "breakfast", "cafe", "restaurant", "кофе", "еда", "продукты", "продукт", "обед", "ужин", "завтрак", "кафе", "ресторан"}},
+	{"Transport", "expense", []string{"taxi", "metro", "bus", "transport", "fuel", "такси", "метро", "автобус", "транспорт", "бензин"}},
+	{"Shopping", "expense", []string{"shopping", "clothes", "покупка", "покупки", "магазин", "одежда"}},
+	{"Entertainment", "expense", []string{"cinema", "movie", "entertainment", "concert", "game", "кино", "развлечения", "концерт", "игра"}},
+	{"Health", "expense", []string{"pharmacy", "doctor", "health", "medicine", "аптека", "врач", "здоровье", "лекарства"}},
 }
 
 func Parse(text string, catalog Catalog, now time.Time) Result {
@@ -88,7 +88,7 @@ func Parse(text string, catalog Catalog, now time.Time) Result {
 	if result.Transaction.CategoryID == nil {
 		result.Unresolved = append(result.Unresolved, "category")
 	}
-	if strings.Contains(clean, "вчера") {
+	if strings.Contains(clean, "вчера") || containsWord(clean, []string{"yesterday"}) {
 		value := now.AddDate(0, 0, -1)
 		result.Transaction.OccurredAt = &value
 	}
@@ -98,10 +98,10 @@ func Parse(text string, catalog Catalog, now time.Time) Result {
 		}
 		name := normalize(account.Name)
 		matched := name != "" && strings.Contains(clean, name)
-		if !matched && strings.Contains(clean, "карта") && account.Type == "card" {
+		if !matched && (strings.Contains(clean, "карта") || containsWord(clean, []string{"card"})) && account.Type == "card" {
 			matched = true
 		}
-		if !matched && strings.Contains(clean, "наличные") && account.Type == "cash" {
+		if !matched && (strings.Contains(clean, "наличные") || containsWord(clean, []string{"cash"})) && account.Type == "cash" {
 			matched = true
 		}
 		if matched {
@@ -113,8 +113,14 @@ func Parse(text string, catalog Catalog, now time.Time) Result {
 	}
 	description := amountPattern.ReplaceAllString(clean, " ")
 	description = strings.ReplaceAll(description, "вчера", "")
-	description = strings.TrimSpace(strings.Join(strings.Fields(description), " "))
-	result.Transaction.Description = description
+	words := strings.Fields(description)
+	kept := words[:0]
+	for _, word := range words {
+		if strings.Trim(word, ".,") != "yesterday" {
+			kept = append(kept, word)
+		}
+	}
+	result.Transaction.Description = strings.Join(kept, " ")
 	if len(result.Unresolved) == 0 {
 		result.Confidence = "high"
 	}
@@ -136,7 +142,7 @@ func containsWord(text string, words []string) bool {
 	fields := strings.Fields(text)
 	for _, field := range fields {
 		for _, word := range words {
-			if field == word {
+			if strings.Trim(field, ".,") == word {
 				return true
 			}
 		}

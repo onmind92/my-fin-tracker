@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -39,6 +40,7 @@ type Authenticated struct {
 	User      domain.User
 	SessionID string
 	CSRFHash  []byte
+	CSRFToken string
 	ExpiresAt time.Time
 }
 
@@ -126,20 +128,19 @@ func (s *Service) Authenticate(ctx context.Context, raw string, now time.Time) (
 		}
 		return Authenticated{}, err
 	}
-	return Authenticated{User: record.User, SessionID: record.ID, CSRFHash: record.CSRFTokenHash, ExpiresAt: record.ExpiresAt}, nil
+	return Authenticated{User: record.User, SessionID: record.ID, CSRFHash: record.CSRFTokenHash, CSRFToken: sessionCSRF(raw), ExpiresAt: record.ExpiresAt}, nil
 }
-func (s *Service) RotateCSRF(ctx context.Context, sessionID string) (string, error) {
-	raw, hash, err := newToken()
-	if err != nil {
-		return "", err
-	}
-	if err = s.store.RotateSessionCSRF(ctx, sessionID, hash); err != nil {
-		return "", err
-	}
-	return raw, nil
+
+// Derive a stable, domain-separated token from the high-entropy session
+// cookie. Profile reads must not replace another tab's token.
+func sessionCSRF(raw string) string {
+	mac := hmac.New(sha256.New, []byte(raw))
+	mac.Write([]byte("finance-tracker/csrf/v1"))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 func (s *Service) VerifyCSRF(session Authenticated, raw string) error {
-	if raw == "" || subtle.ConstantTimeCompare(session.CSRFHash, hashToken(raw)) != 1 {
+	// Keep an already-issued random token valid until its legacy session expires.
+	if raw == "" || (subtle.ConstantTimeCompare([]byte(session.CSRFToken), []byte(raw)) != 1 && subtle.ConstantTimeCompare(session.CSRFHash, hashToken(raw)) != 1) {
 		return ErrInvalidCSRF
 	}
 	return nil
@@ -162,10 +163,8 @@ func (s *Service) issue(ctx context.Context, userID string, now time.Time) (Toke
 	if err != nil {
 		return Tokens{}, err
 	}
-	csrfRaw, csrfHash, err := newToken()
-	if err != nil {
-		return Tokens{}, err
-	}
+	csrfRaw := sessionCSRF(sessionRaw)
+	csrfHash := hashToken(csrfRaw)
 	expires := now.Add(s.sessionDuration)
 	id, err := s.store.CreateSession(ctx, userID, sessionHash, csrfHash, expires)
 	return Tokens{SessionToken: sessionRaw, CSRFToken: csrfRaw, ExpiresAt: expires, SessionID: id}, err

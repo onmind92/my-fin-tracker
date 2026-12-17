@@ -1,0 +1,2 @@
+scripts/recovery-drill.sh text eol=lf
+*.pdf binary

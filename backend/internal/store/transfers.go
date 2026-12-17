@@ -118,11 +118,7 @@ func (s *Store) UpdateTransfer(ctx context.Context, userID, id string, in Transf
 	if err := s.validateTransfer(ctx, userID, in); err != nil {
 		return domain.Transfer{}, err
 	}
-	when := time.Now().UTC()
-	if in.OccurredAt != nil {
-		when = *in.OccurredAt
-	}
-	tag, err := s.db.Exec(ctx, `UPDATE transfers SET from_account_id=$3,to_account_id=$4,amount_minor=$5,description=$6,occurred_at=$7,updated_at=now() WHERE user_id=$1 AND id=$2`, userID, id, in.FromAccountID, in.ToAccountID, in.AmountMinor, in.Description, when)
+	tag, err := s.db.Exec(ctx, `UPDATE transfers SET from_account_id=$3,to_account_id=$4,amount_minor=$5,description=$6,occurred_at=COALESCE($7,occurred_at),updated_at=now() WHERE user_id=$1 AND id=$2`, userID, id, in.FromAccountID, in.ToAccountID, in.AmountMinor, in.Description, in.OccurredAt)
 	if err != nil {
 		return domain.Transfer{}, err
 	}

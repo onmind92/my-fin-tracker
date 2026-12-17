@@ -1,7 +1,10 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -43,14 +46,53 @@ func (s *Store) IsPossibleDuplicate(ctx context.Context, userID string, in Impor
 	return exists, err
 }
 func (s *Store) ImportTransactions(ctx context.Context, userID string, items []ImportTransaction) (int, error) {
+	return s.ConfirmCSV(ctx, userID, "", "", items)
+}
+
+// A unique receipt and the selected rows commit or roll back together.
+// An identical retry observes the first commit even after a lost response.
+func (s *Store) ConfirmCSV(ctx context.Context, userID, uploadID, timezone string, items []ImportTransaction) (int, error) {
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
+	if uploadID != "" {
+		if len(items) == 0 {
+			return 0, ValidationError{"select at least one valid row"}
+		}
+		payload, err := json.Marshal(items)
+		if err != nil {
+			return 0, err
+		}
+		digest := sha256.Sum256(payload)
+		tag, err := tx.Exec(ctx, `INSERT INTO csv_receipts(user_id,upload_id,selection_hash,imported)
+ VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, userID, uploadID, digest[:], len(items))
+		if err != nil {
+			return 0, err
+		}
+		if tag.RowsAffected() == 0 {
+			var previous []byte
+			var count int
+			if err = tx.QueryRow(ctx, `SELECT selection_hash,imported FROM csv_receipts WHERE user_id=$1 AND upload_id=$2`, userID, uploadID).Scan(&previous, &count); err != nil {
+				return 0, err
+			}
+			if !bytes.Equal(previous, digest[:]) {
+				return 0, ErrConflict
+			}
+			return count, nil
+		}
+		var zone string
+		if err = tx.QueryRow(ctx, `SELECT timezone FROM users WHERE id=$1 FOR SHARE`, userID).Scan(&zone); err != nil {
+			return 0, err
+		}
+		if zone != timezone {
+			return 0, ValidationError{"timezone changed, repeat preview"}
+		}
+	}
 	for _, item := range items {
 		var active bool
-		if err = tx.QueryRow(ctx, `SELECT is_active FROM accounts WHERE id=$1 AND user_id=$2`, item.AccountID, userID).Scan(&active); errors.Is(err, pgx.ErrNoRows) {
+		if err = tx.QueryRow(ctx, `SELECT is_active FROM accounts WHERE id=$1 AND user_id=$2 FOR SHARE`, item.AccountID, userID).Scan(&active); errors.Is(err, pgx.ErrNoRows) {
 			return 0, ValidationError{"import account is not owned by user"}
 		} else if err != nil {
 			return 0, err

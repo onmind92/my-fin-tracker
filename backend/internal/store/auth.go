@@ -76,16 +76,6 @@ func (s *Store) GetSession(ctx context.Context, tokenHash []byte, now time.Time)
 	}
 	return item, err
 }
-func (s *Store) RotateSessionCSRF(ctx context.Context, sessionID string, csrfHash []byte) error {
-	tag, err := s.db.Exec(ctx, `UPDATE sessions SET csrf_token_hash=$2 WHERE id=$1`, sessionID, csrfHash)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
 func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	_, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE token_hash=$1`, tokenHash)
 	return err

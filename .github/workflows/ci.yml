@@ -1,0 +1,168 @@
+name: Engineering checks
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: '1.27.5'
+  NODE_VERSION: '24.24.0'
+
+jobs:
+  anomaly-models:
+    name: Compare anomaly detectors
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install the optional Python environment
+        run: |
+          python3 -m venv research/.venv
+          research/.venv/bin/python -m pip install --only-binary=:all: -r research/ml/requirements.txt
+          research/.venv/bin/python -m pip check
+      - name: Check temporal isolation and reproduce the ML tables
+        run: |
+          research/.venv/bin/python -m unittest -v research.ml.test_benchmark
+          research/.venv/bin/python -m research.ml
+          diff -u research/ml/results.md research/output/ml/results.md
+          research/.venv/bin/python -m research.ml.replay
+          git diff --exit-code -- backend/internal/anomaly/replay.json
+
+  research:
+    name: Synthetic anomaly benchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Test the generator, scoring and evaluation
+        run: |
+          python3 --version
+          python3 -m unittest -v research.test_research
+      - name: Reproduce all five seeds and compare the published report
+        run: |
+          python3 -m research
+          diff -u research/results.md research/output/results.md
+          diff -u research/average-precision.svg research/output/average-precision.svg
+
+  backend:
+    name: Go checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: backend/go.sum
+      - name: Verify modules and formatting
+        run: |
+          go mod verify
+          files=$(gofmt -l .)
+          if [[ -n "$files" ]]; then
+            echo "$files"
+            exit 1
+          fi
+      - run: go vet -tags=integration,browser ./...
+      - run: go test -race -count=1 -cover ./...
+      - run: go build ./...
+      - name: Check Go call paths
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.4.0 ./...
+
+  application:
+    name: PostgreSQL and browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tracker_test
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: tracker_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U tracker_test -d tracker_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Test migrations on the disposable service
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://tracker_test:local_ci_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/tracker_test?sslmode=disable
+        run: |
+          go run ./cmd/migrate up
+          go run ./cmd/migrate down
+          go run ./cmd/migrate up
+      - name: Restore a synthetic PostgreSQL backup to a fresh database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec -i "$POSTGRES_CONTAINER" sh -eu < scripts/recovery-drill.sh
+      - name: Run real database and HTTP tests
+        working-directory: backend
+        env:
+          REQUIRE_POSTGRES: '1'
+          TEST_DATABASE_URL: postgres://tracker_test:local_ci_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/tracker_test?sslmode=disable
+        run: |
+          go test -tags=integration -count=1 -timeout=3m -v -coverpkg=./internal/... ./integration | tee "$RUNNER_TEMP/postgres.log"
+          grep -q '^--- PASS: TestHTTPAccountLifecycle ' "$RUNNER_TEMP/postgres.log"
+          if grep -q -- '--- SKIP:' "$RUNNER_TEMP/postgres.log"; then exit 1; fi
+        shell: bash
+      - name: Install locked frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit
+      - name: Check high and critical npm advisories
+        working-directory: frontend
+        run: npm audit --package-lock-only --audit-level=high
+      - name: Lint the frontend
+        working-directory: frontend
+        run: npm run lint
+      - name: Install headless Chromium
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Check the isolated portfolio demo in Chromium
+        working-directory: frontend
+        run: |
+          npm run build:portfolio
+          node portfolio/smoke.mjs
+      - name: Build the PWA and test the ledger in Chromium
+        working-directory: backend
+        env:
+          REQUIRE_POSTGRES: '1'
+          TEST_DATABASE_URL: postgres://tracker_test:local_ci_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/tracker_test?sslmode=disable
+        shell: bash
+        run: |
+          go test -tags=integration,browser -count=1 -timeout=5m -v -run '^TestBrowserLedger$' ./integration | tee "$RUNNER_TEMP/browser.log"
+          grep -q '^--- PASS: TestBrowserLedger ' "$RUNNER_TEMP/browser.log"
+          go test -tags=integration,browser -count=1 -timeout=5m -v -run '^TestDemoBrowser$' ./cmd/demo | tee "$RUNNER_TEMP/demo.log"
+          grep -q '^--- PASS: TestDemoBrowser ' "$RUNNER_TEMP/demo.log"

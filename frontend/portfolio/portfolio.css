@@ -1,0 +1,8 @@
+body { font-family: system-ui, sans-serif; }
+.text-xs { font-size: .875rem; line-height: 1.35rem; }
+.text-sm { font-size: 1rem; line-height: 1.45rem; }
+.text-slate-500 { color: #475569; }
+@media (max-width: 640px) {
+  .text-sm, .text-xs { font-size: .875rem; }
+  article { overflow-wrap: anywhere; }
+}

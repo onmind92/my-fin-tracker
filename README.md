@@ -1,205 +1,87 @@
 # Personal Finance Tracker
 
-Личный финансовый трекер на Go, PostgreSQL и React. Текущая версия включает email/password authentication, изоляцию данных пользователей, счета и операции, цели, аналитику, прогноз, шаблоны, recurring worker, экспорт резервной копии и installable PWA.
+A bilingual Go and PostgreSQL ledger with a React dashboard and a reproducible study of unusual spending. How well can five detectors rank rare events when the review budget is limited to 2% of validation expenses?
 
-## Возможности
+**[Try the public demo](https://fin-tracker-research.determinedgown.chatgpt.site) · [Read the study (PDF)](output/pdf/expense-anomalies.pdf) · [Portfolio walkthrough](docs/portfolio.md) · [Architecture review](docs/architecture-audit.md)**
 
-- регистрация, вход, выход и защищённая cookie-session;
-- счета и доходы/расходы с точными суммами в копейках (`BIGINT`);
-- категории, финансовые цели, dashboard и история net worth;
-- cash-flow, расходы по категориям и прозрачный 24-месячный forecast;
-- быстрый ввод, deterministic parser и шаблоны операций;
-- регулярные операции в локальном времени пользователя;
-- связанные переводы между собственными счетами без искажения cash flow;
-- месячные бюджеты с расходом, остатком и прогнозом;
-- двухфазный CSV import и безопасный JSON import/merge с remap ID;
-- история успешных, пропущенных и неуспешных recurring executions;
-- JSON backup и CSV-экспорт операций;
-- responsive PWA, standalone-режим на iPhone, safe areas и понятное offline-состояние.
+**Key finding.** Across five synthetic histories at 2% injection, Z-score reached a mean average precision of **0.297** and Isolation Forest reached **0.280**. At the calibrated cutoff, Z-score caught 55 of 168 interventions and flagged 126 ordinary purchases. [Explore the results and limitations](research/ml/README.md).
 
-## Архитектура
+The public demo opens in English on first use. Compare two detectors, reveal synthetic labels and try a transfer. The browser holds changes in memory until reset, reload or 15 minutes after starting the demo. Language preference can persist. The hosted version has no connection to the ledger API. Use the local setup below for account creation, imports and persistent review decisions within a demo session.
 
-```text
-frontend (React/Vite/PWA)
-        │ REST + credentialed fetch + CSRF header
-        ▼
-backend/cmd/api (chi HTTP API)
-        │
-        ├── internal/auth       Argon2id, opaque sessions, CSRF
-        ├── internal/httpapi    routes, middleware, validation
-        ├── internal/store      pgx queries scoped by user_id
-        ├── internal/calculation / recurrence / exportdata
-        ▼
-PostgreSQL ◄── backend/cmd/worker (recurring schedules)
-```
+**[Architecture and schema](docs/architecture.md) · [HTTP API](docs/api.md) · [Setup, testing and recovery](docs/operations.md)**
 
-API и worker — отдельные процессы, использующие одну PostgreSQL. HTTP handlers не содержат SQL. Владение сущностями проверяется в backend-запросах по authenticated `user_id`; неизвестный или чужой объект возвращается как not found. Старый seed-user сохранён для совместимости локальных данных, но production API больше не авторизует запросы от его имени автоматически.
+![Synthetic dashboard showing 93,000 RUB across two accounts and a six-month balance history](docs/demo.png)
 
-## Authentication и безопасность
+## Run the synthetic demo
 
-Пароль нормализованного email хранится только как Argon2id hash с уникальной солью. Минимальная длина пароля — 12 символов; искусственных требований к регистру и спецсимволам нет. Email уникален case-insensitively.
+The full app supports RUB accounts, transfers, recurring entries, budgets and savings goals. Switch between English and Russian at login or in the dashboard. Try quick entry with `coffee 350` or `такси 740 вчера`.
 
-При регистрации или входе сервер выдаёт криптографически случайный opaque session token в cookie `finance_session`. В PostgreSQL хранится только SHA-256 hash токена. Cookie имеет `HttpOnly`, настраиваемый `Secure`, `SameSite` и срок жизни; истёкшие сессии удаляет worker. Токены не попадают в `localStorage`.
+Use Go 1.27.5, Node.js 24 with npm and a **disposable PostgreSQL 16 database**. The first command starts an isolated Compose project on the local machine. It needs Docker Compose and a free port 5432. If you already have a disposable server, skip that command and replace the example URL. The role needs permission to create schemas.
 
-Для изменяющих запросов используется synchronizer CSRF token: браузер передаёт его в `X-CSRF-Token`, сервер сравнивает hash с текущей session и дополнительно проверяет `Origin`. Login/register также проверяют `Origin` и ограничены простым in-memory rate limiter (10 попыток в минуту на IP и endpoint). CORS разрешает credentials только для точного `FRONTEND_ORIGIN`, без wildcard.
-
-API ограничивает request body до 1 MiB, использует parameterized pgx queries, session expiry, безопасные server timeouts и заголовки `nosniff`, `no-referrer`, CSP `frame-ancestors 'none'`. Пароли, cookies, session tokens, auth headers и raw quick-entry text не логируются.
-
-## Timezone и recurring worker
-
-`users.timezone` содержит проверенное IANA-имя, например `Europe/Moscow`; при регистрации frontend предлагает значение браузера. Timestamps хранятся в UTC, но «сегодня/вчера», месячные границы, dashboard, аналитика и calendar recurrence вычисляются в timezone пользователя.
-
-Recurring schedule хранит `local_time`. Worker загружает timezone владельца, строит следующее локальное календарное время стандартной Go `time` library и переводит его в UTC. Поэтому переходы DST не рассчитываются вручную. Уникальный partial index `(recurring_transaction_id, scheduled_for)` и `ON CONFLICT DO NOTHING` делают повторную обработку идемпотентной.
-
-## Миграции
-
-Старые `000001`–`000004` не изменены. Добавлены:
-
-- `000005_auth_sessions_timezone`: email/password metadata и timezone в `users`, case-insensitive unique email index, таблица `sessions` с hashed tokens и expiry;
-- `000006_recurring_timezone`: локальное время запуска recurring schedule.
-- `000007_transfers_budgets_recurring_history`: transfers, monthly budgets и recurring execution journal;
-- `000008_restore_markers`: маркеры импортированных archive ID для защиты от случайного повтора restore.
-
-Для обеих миграций есть `.down.sql`.
-
-## Локальный запуск
-
-Нужны Go 1.23+, Node.js 20+, npm и PostgreSQL. Самый простой путь к БД — Docker Compose.
+From the repository root in Bash, run
 
 ```bash
-cp .env.example .env
-docker compose up -d postgres
+docker compose -p finance-demo up -d --wait postgres
+(cd frontend && npm ci && npm run build:demo)
 cd backend
-go run ./cmd/migrate up
-go run ./cmd/api
+DEMO_DATABASE_URL='postgres://finance:finance@127.0.0.1:5432/finance?sslmode=disable' go run ./cmd/demo
 ```
 
-В отдельных терминалах:
+In PowerShell, run
 
-```bash
-cd backend && go run ./cmd/worker
-cd frontend && npm install && npm run dev
+```powershell
+docker compose -p finance-demo up -d --wait postgres
+Set-Location frontend
+npm.cmd ci
+npm.cmd run build:demo
+Set-Location ../backend
+$env:DEMO_DATABASE_URL = 'postgres://finance:finance@127.0.0.1:5432/finance?sslmode=disable'
+go run ./cmd/demo
 ```
 
-Откройте `http://localhost:5173`, зарегистрируйте пользователя и работайте через UI. API доступен на `http://localhost:8080`; `GET /health` проверяет процесс, `GET /ready` — доступность PostgreSQL без раскрытия DSN или деталей ошибки.
+Open the printed `http://127.0.0.1` URL including its random port. Sign in with `demo@example.com` and `synthetic-demo-only`. These credentials are public. Keep the demo local and use fictional entries only.
 
-Из корня также доступны `make db-up`, `make migrate-up`, `make backend`, `make worker`, `make frontend`, `make test`, `make integration-test`, `make build`.
+The [demo command](backend/cmd/demo) requires an explicit `DEMO_DATABASE_URL`. It creates a fresh schema, applies embedded migrations, restores a [fictional ledger](backend/internal/demo/ledger.go) and serves the built UI and API on one origin. It uses two-hour sessions and leaves the recurring worker off. Press Ctrl+C for graceful cleanup. An abrupt kill can leave a schema behind. To stop the dedicated Compose project, run `docker compose -p finance-demo down` from the repository root.
 
-## Environment variables
+## Verify the numbers
 
-| Variable | Default | Назначение |
-|---|---|---|
-| `DATABASE_URL` | local Compose DSN | PostgreSQL DSN для API, migrate и worker |
-| `APP_ENV` | `development` | имя окружения |
-| `HTTP_ADDR` | `:8080` | адрес API; имеет приоритет над `PORT` |
-| `PORT` | — | platform-provided port, если `HTTP_ADDR` не задан |
-| `FRONTEND_ORIGIN` | `http://localhost:5173` | единственный разрешённый browser origin |
-| `COOKIE_SECURE` | `false` | в production обязательно `true` |
-| `COOKIE_SAME_SITE` | `lax` | `lax`, `strict`; `none` принимается только вместе с Secure |
-| `SESSION_DURATION_DAYS` | `30` | срок server-side session |
-| `VITE_API_URL` | `http://localhost:8080` | публичный URL API при frontend build |
-| `WORKER_POLL_SECONDS` | `30` | polling interval worker |
-| `WORKER_METRICS_ADDR` | `:9091` | адрес metrics endpoint отдельного worker |
-| `METRICS_TOKEN` | — | обязательный Bearer token для API/worker `/metrics` |
-| `TEST_DATABASE_URL` | — | отдельная PostgreSQL для integration suite |
+The fixture uses 26 transactions and one internal transfer. Dates follow the current UTC month. Generated IDs change on each run. These figures apply to a fresh session before edits.
 
-`SESSION_SECRET` не нужен: каждая сессия использует независимый random opaque token, а в БД хранится только его hash.
+| Screen | What to check | Expected result |
+| --- | --- | --- |
+| Overview (Обзор) | Opening balance + six closed months + this month | 15,000 + 75,000 + 3,000 = 93,000 RUB |
+| Accounts (Счета) | Move 30,000 from Everyday to Reserve | 63,000 + 30,000 = 93,000 RUB |
+| Goals (Цели) | Study fund tracks Reserve | 30,000 / 50,000 = 60% |
+| Budgets (Бюджеты) | Food expenses this month | 2,000 / 10,000 = 20% |
+| Overview (Обзор) | Extrapolate the last six completed months | 93,000 + 6 × 12,500 = 168,000 RUB |
 
-## API и export
+Try adding a fictional expense and switching between chart ranges. Restart the demo to get a new ledger. The [browser test](frontend/e2e/demo.spec.ts) verifies the initial API values and uses controlled responses to exercise out-of-order refreshes. The screenshot above is captured before those responses.
 
-Public endpoints: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /health`, `GET /ready`.
+## Review unusual expenses
 
-Все остальные `/api/v1` требуют session cookie. Auth endpoints: `GET/PATCH /auth/me`, `POST /auth/logout`. Финансовые группы: `/accounts`, `/transactions`, `/transfers`, `/budgets`, `/categories`, `/goals`, `/dashboard`, `/analytics/*`, `/transaction-templates`, `/quick-entry/parse`, `/recurring-transactions`.
+Open **Alerts → Demo** (**Отклонения → Демо**) after signing in. The comparison replays a synthetic test history with 207 expenses. Ten purchases crossed at least one detector's threshold. Select a row to compare both scores, inspect the explanation and reveal the generator label. Mark an expected purchase with **Ожидаемый**, then find it under **Ожидаемые** and choose **Вернуть к проверке** to undo.
 
-- `GET /api/v1/export/json` — versioned archive с metadata пользователя, счетами, категориями, операциями, целями, шаблонами и recurring schedules;
-- `GET /api/v1/export/transactions.csv` — UTF-8 CSV с BOM и колонками date/type/amount/currency/account/category/description.
+![Synthetic review showing a night purchase and two detector thresholds](docs/review.png)
 
-Password hash, session rows/tokens и внутренние секреты в export не входят. CSV создаётся стандартным `encoding/csv`, поэтому запятые, кавычки, переносы строк и Unicode экранируются корректно. Кнопки скачивания находятся в Settings.
+**Мои расходы** scores the signed-in user's recent expenses in Go. The demo tab uses a fixed synthetic replay prepared by Python. Review decisions are private to the account and do not alter balances or train the models. Apply migration 000010 before upgrading a persistent instance. See the [scoring design and limitations](docs/architecture.md#expense-review).
 
-## Transfers и budgets
+## Engineering choices
 
-Transfer — единая сущность с source/destination account, а не две несвязанные операции. Оба счёта должны принадлежать пользователю, быть активными и иметь одинаковую валюту. Баланс счёта учитывает входящие и исходящие переводы; в total net worth они взаимно компенсируются. Cash flow, expense categories, budget spend и forecast average учитывают только `income`/`expense`.
+- Store amounts in integer minor units. A transfer has one source and one destination and contributes zero to aggregate cash flow.
+- Share SQL and calendar rules across the API and worker. Use row locks and a unique scheduled occurrence to handle overlapping runs.
+- Preview files before committing changes. CSV receipts support retries and JSON restore remaps private references.
+- Exercise the real HTTP stack with PostgreSQL and a browser in [GitHub Actions](.github/workflows/ci.yml). See the [local commands and test limits](docs/operations.md).
 
-Budget v1 имеет период `monthly` и expense category. Для активной части текущего месяца вычисляются:
+## Research question
 
-```text
-remaining = limit - spent
-usage_percent = spent / limit × 100
-projected_spend = spent / elapsed_days × total_days
-```
+Do purchase times and intervals improve anomaly detection beyond amounts alone? The [offline experiment](research/README.md) compares Z-score, IQR and MAD across five synthetic histories. Run `python -m research` from the repository root with CPython 3.12 or 3.14. No database or third-party Python packages are needed.
 
-При нулевом elapsed period прогноз равен нулю, поэтому API не возвращает `NaN` или Infinity. Dashboard показывает первые три бюджета, полная страница доступна в navigation.
+On these simulated expenses, adding time features increased mean average precision for all three methods. It also reduced recall for amount spikes at the validation alert budget. See the [reproducible results](research/results.md) and [trade-offs](research/README.md#findings-and-failure-cases).
 
-## CSV import и JSON restore
+The [machine learning study](research/ml/README.md) compares Isolation Forest and Local Outlier Factor with those three rules on five fresh histories. Z-score led on mean average precision at 2% injection. Isolation Forest led at 0.5%. The report includes a feature comparison, an analysis of missed night purchases and instructions for the optional Python environment.
 
-CSV flow двухфазный: `POST /api/v1/import/csv/preview` загружает файл в short-lived memory session на 15 минут; повторный preview с mapping классифицирует строки как `new`, `possible_duplicate` или `invalid`; `POST /api/v1/import/csv/confirm` атомарно записывает только выбранные строки. Поддерживаются comma/semicolon, UTF-8 BOM, signed amounts и несколько форматов даты. Fingerprint использует user, account, timestamp, type, amount и description и является предупреждением, а не абсолютной гарантией.
+## Scope and attribution
 
-JSON restore также использует preview/confirm. Это merge, не wipe: категории сопоставляются, а accounts, transactions, transfers, goals, templates, recurring schedules, budgets и execution history получают новые ID. Все ссылки remap-ятся, `user_id` из файла игнорируется, auth/session данные отсутствуют в archive. Повтор того же `archive_id` возвращает conflict.
+The app's forecast extends a historical mean. It can miss trends and seasonality. Personal expense review uses a statistical rule. Isolation Forest results are available on synthetic examples.
 
-## Observability
-
-API пишет JSON structured request logs: request ID, method, route pattern, status, duration и внутренний user ID. Request body, email, account/category names и financial descriptions не логируются. Безопасный входящий `X-Request-ID` сохраняется, иначе создаётся UUID; ID возвращается клиенту и включается в server errors.
-
-API `/metrics` и worker `WORKER_METRICS_ADDR/metrics` отдают Prometheus-compatible counters/summaries для HTTP, latency, active sessions, recurring executions и worker failures. Доступ требует `Authorization: Bearer $METRICS_TOKEN`; финансовых или персональных labels нет.
-
-## PostgreSQL backup и recovery
-
-Логический backup создаётся только в явно указанное место, а restore требует отдельный явный target DSN:
-
-```bash
-make db-backup DATABASE_URL='postgres://...' BACKUP_FILE='backups/finance-2026-10-03.dump'
-make db-restore RESTORE_DATABASE_URL='postgres://target...' BACKUP_FILE='backups/finance-2026-10-03.dump'
-```
-
-`db-restore` использует `pg_restore --clean --if-exists --exit-on-error`; это destructive операция для указанной target database. Перед production restore сначала восстановите backup в отдельную БД, примените smoke tests и только затем планируйте переключение. `backups/`, `*.dump` и `*.backup` исключены из Git. Для managed PostgreSQL дополнительно включите platform snapshots/PITR и регулярно проверяйте восстановление.
-
-## PWA и iPhone
-
-Production build создаёт manifest, service worker и собственную SVG-иконку. В Safari на iPhone откройте HTTPS-сайт и выберите **Share → Add to Home Screen**. Интерфейс поддерживает `display: standalone`, dynamic viewport и safe-area отступы для notch/home indicator.
-
-Service worker кэширует только application shell и статические assets. `/api` работает в режиме network-only: приватные auth/financial responses не попадают в PWA cache. Полноценного offline sync нет. Без сети интерфейс показывает offline indicator, а mutation честно сообщает, что данные не сохранены.
-
-## Тесты
-
-```bash
-cd backend
-go test ./...
-go build ./...
-
-cd ../frontend
-npm run lint
-npm run build
-```
-
-Unit tests покрывают Argon2 verify/wrong password, expiry, email/timezone validation, финансовые расчёты, month boundary, today/yesterday parser, DST recurrence, export privacy и CSV escaping.
-
-Integration suite использует отдельную реальную PostgreSQL через `TEST_DATABASE_URL`, создаёт случайную schema, последовательно применяет все `.up.sql` и удаляет schema после теста:
-
-```bash
-TEST_DATABASE_URL='postgres://...' go test -tags=integration -v ./integration
-```
-
-Без переменной или доступной PostgreSQL suite делает explicit skip и не ломает unit tests. Сценарий дополнительно проверяет transfer balances/net worth/cash flow/delete/isolation/currency, budget timezone boundaries/projection, CSV confirm/duplicates/isolation, export→restore round trip/remap/repeat detection и recurring success/duplicate/failure history.
-
-## Production deployment outline
-
-Рекомендуемая схема: frontend на Vercel/Railway static service, API и worker как два Railway service, PostgreSQL как managed Railway database.
-
-1. Создать production PostgreSQL и передать один `DATABASE_URL` API, migrate release-step и worker.
-2. Перед rollout применить `go run ./cmd/migrate up`; не запускать destructive down migration.
-3. API: задать `APP_ENV=production`, platform `PORT`, точный HTTPS `FRONTEND_ORIGIN`, `COOKIE_SECURE=true`, session duration и health checks: liveness `/health`, readiness `/ready`.
-4. Frontend: собрать с production `VITE_API_URL`; `frontend/vercel.json` даёт SPA fallback для `/login`, `/register` и protected routes.
-5. Worker: использовать тот же `DATABASE_URL`, настроить `WORKER_POLL_SECONDS`; одного instance достаточно для личного deployment.
-6. Предпочтительны frontend/API поддомены одного registrable domain: тогда подходит `COOKIE_SAME_SITE=lax`. Если они реально cross-site, нужны HTTPS, `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none`; при этом следует учесть browser third-party-cookie policy и лучше настроить same-site reverse proxy/custom domains.
-7. На frontend host отдельно задать CSP под фактические asset/API origins; backend CSP защищает только API responses.
-8. Настроить TLS, backup/retention PostgreSQL, secret storage платформы, log retention и мониторинг `/ready`.
-9. Сгенерировать длинный `METRICS_TOKEN`, подключить scraper с Bearer header и не публиковать worker metrics port наружу.
-10. Настроить ежедневные platform snapshots/PITR и периодический проверяемый `pg_dump` restore drill.
-
-API обрабатывает SIGTERM через graceful HTTP shutdown с 10-секундным timeout. Worker прекращает polling по SIGTERM, а pgx pool закрывается при выходе.
-
-## Ограничения и следующий этап
-
-Пока нет email verification, password reset, OAuth, bank-specific import adapters, FX transfers, банковских API, инвестиций, OCR/AI, WebSocket, Redis, notifications и native mobile app. CSV duplicate fingerprint остаётся эвристикой; import sessions живут в памяти одного API instance и не предназначены для горизонтально распределённого confirm flow.
-
-Логичный Milestone 6: password reset/email verification, пользовательские категории, bank-specific CSV profiles, правила категоризации без AI, budget rollover, transfer editing UX и автоматизированные recovery drills/alerting.
+The owner defined the project goals and required synthetic data. An AI assistant implemented the changes in this series, wrote tests and documentation, designed and ran the experiments and prepared the demo. Independent reproduction by the owner is pending. See the [initial audit](docs/portfolio/engineering-audit.md) and the [research proposal](docs/portfolio/anomaly-detection.md) for the original plan.

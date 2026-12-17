@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
 	"finance-tracker/backend/internal/exportdata"
 	"github.com/google/uuid"
@@ -45,6 +46,9 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 		return result, err
 	}
 	defer tx.Rollback(ctx)
+	if err = validateArchive(ctx, tx, data); err != nil {
+		return result, err
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO restore_imports(id,user_id,archive_id) VALUES($1,$2,$3)`, uuid.NewString(), userID, archiveID)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -57,7 +61,7 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 	for _, item := range data.Categories {
 		var id string
 		if item.UserID == nil {
-			err = tx.QueryRow(ctx, `SELECT id FROM categories WHERE id=$1 OR (user_id IS NULL AND lower(name)=lower($2) AND type=$3) ORDER BY (id=$1) DESC LIMIT 1`, item.ID, item.Name, item.Type).Scan(&id)
+			err = tx.QueryRow(ctx, `SELECT id FROM categories WHERE user_id IS NULL AND id=$1 AND lower(name)=lower($2) AND type=$3 FOR SHARE`, item.ID, item.Name, item.Type).Scan(&id)
 		} else {
 			err = tx.QueryRow(ctx, `SELECT id FROM categories WHERE user_id=$1 AND lower(name)=lower($2) AND type=$3`, userID, item.Name, item.Type).Scan(&id)
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -73,7 +77,14 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 	accountMap := map[string]string{}
 	for _, item := range data.Accounts {
 		id := uuid.NewString()
-		_, err = tx.Exec(ctx, `INSERT INTO accounts(id,user_id,name,type,currency,opening_balance_minor,is_active) VALUES($1,$2,$3,$4,$5,$6,$7)`, id, userID, item.Name, item.Type, item.Currency, item.OpeningBalanceMinor, item.IsActive)
+		// Account creation is the opening date used by history and forecasting.
+		// Archives without a date retain the previous database default.
+		var openedAt *time.Time
+		if !item.CreatedAt.IsZero() {
+			openedAt = &item.CreatedAt
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO accounts(id,user_id,name,type,currency,opening_balance_minor,is_active,created_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE($8,now()))`, id, userID, item.Name, item.Type, item.Currency, item.OpeningBalanceMinor, item.IsActive, openedAt)
 		if err != nil {
 			return result, err
 		}
@@ -201,9 +212,11 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 		}
 		var transactionID *string
 		if item.TransactionID != nil {
-			if value, ok := transactionMap[*item.TransactionID]; ok {
-				transactionID = &value
+			value, err := mapped(transactionMap, *item.TransactionID, "execution transaction")
+			if err != nil {
+				return result, err
 			}
+			transactionID = &value
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO recurring_executions(id,recurring_transaction_id,user_id,scheduled_for,executed_at,transaction_id,status,error_message) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, uuid.NewString(), recurringID, userID, item.ScheduledFor, item.ExecutedAt, transactionID, item.Status, item.ErrorMessage)
 		if err != nil {
