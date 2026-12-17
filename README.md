@@ -1,8 +1,10 @@
 # Personal Finance Tracker
 
-A Go and PostgreSQL ledger with a React and TypeScript dashboard. Track income and expenses, move money between accounts, schedule recurring entries, set budgets and follow savings goals. The app uses RUB. Switch between English and Russian at login or in the dashboard. Quick entry accepts examples such as `coffee 350` and `такси 740 вчера`.
+A bilingual Go and PostgreSQL ledger with a React dashboard and a reproducible study of unusual spending. How well can five detectors rank rare events when the review budget is limited to 2% of validation expenses?
 
 **[Try the public demo](https://fin-tracker-research.determinedgown.chatgpt.site) · [Read the study (PDF)](output/pdf/expense-anomalies.pdf) · [Portfolio walkthrough](docs/portfolio.md) · [Architecture review](docs/architecture-audit.md)**
+
+**Key finding.** Across five synthetic histories at 2% injection, Z-score reached a mean average precision of **0.297** and Isolation Forest reached **0.280**. At the calibrated cutoff, Z-score caught 55 of 168 interventions and flagged 126 ordinary purchases. [Explore the results and limitations](research/ml/README.md).
 
 The public demo opens in English on first use. Compare two detectors, reveal synthetic labels and try a transfer. The browser holds changes in memory until reset, reload or 15 minutes after starting the demo. Language preference can persist. The hosted version has no connection to the ledger API. Use the local setup below for account creation, imports and persistent review decisions within a demo session.
 
@@ -11,6 +13,8 @@ The public demo opens in English on first use. Compare two detectors, reveal syn
 ![Synthetic dashboard showing 93,000 RUB across two accounts and a six-month balance history](docs/demo.png)
 
 ## Run the synthetic demo
+
+The full app supports RUB accounts, transfers, recurring entries, budgets and savings goals. Switch between English and Russian at login or in the dashboard. Try quick entry with `coffee 350` or `такси 740 вчера`.
 
 Use Go 1.27.5, Node.js 24 with npm and a **disposable PostgreSQL 16 database**. The first command starts an isolated Compose project on the local machine. It needs Docker Compose and a free port 5432. If you already have a disposable server, skip that command and replace the example URL. The role needs permission to create schemas.
 
@@ -80,4 +84,4 @@ The [machine learning study](research/ml/README.md) compares Isolation Forest an
 
 The app's forecast extends a historical mean. It can miss trends and seasonality. Personal expense review uses a statistical rule. Isolation Forest results are available on synthetic examples.
 
-The project owner set the portfolio goals and constraints and authorized implementation. OpenAI Codex prepared the engineering changes, CI, tests, refactoring, synthetic fixture, screenshot and documentation in this series. Codex also designed and ran the synthetic benchmark. Independent implementation, review and reproduction by the owner are separate activities and are not claimed here.
+The owner defined the project goals and required synthetic data. An AI assistant implemented the changes in this series, wrote tests and documentation, designed and ran the experiments and prepared the demo. Independent reproduction by the owner is pending. See the [initial audit](docs/portfolio/engineering-audit.md) and the [research proposal](docs/portfolio/anomaly-detection.md) for the original plan.

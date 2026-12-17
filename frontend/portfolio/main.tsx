@@ -110,7 +110,7 @@ export function Demo() {
             ? 'Synthetic examples. Refresh or wait 15 minutes to reset this tab.'
             : 'Синтетические примеры. Сброс через 15 минут или при перезагрузке.'}
         </span>
-        <span>{en ? 'Built with OpenAI Codex' : 'Создано с помощью OpenAI Codex'}</span>
+        <span>{en ? 'Built with AI assistance' : 'Создано с помощью ИИ'}</span>
       </footer>
     </main>
   )

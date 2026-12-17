@@ -102,4 +102,4 @@ Two limitations matter for an application. First, 110 of the 177 contextual aler
 
 Results apply to this simulator and known owners with clean training histories. The data contain no cold starts or long-term changes in behavior. The five runs vary randomness within one simulator. Their dispersion does not quantify uncertainty for real populations. Future model development should use separate development seeds and reserve a fresh evaluation set if decisions are informed by these results.
 
-The project owner requested a reproducible synthetic study. OpenAI Codex designed this protocol, wrote the generator, statistical baselines, evaluation, tests and documentation, and executed the experiments. Independent reproduction or implementation by the owner is not claimed.
+The project owner requested a reproducible synthetic study. An AI assistant designed this protocol, wrote the generator, statistical baselines, evaluation, tests and documentation, and executed the experiments. Independent reproduction or implementation by the owner is not claimed.

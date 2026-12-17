@@ -10,7 +10,7 @@ A Go and PostgreSQL personal ledger with a bilingual React dashboard and a repro
 
 How should a personal ledger prioritize unusual purchases when a user can review only a small fraction of them? This project connects a transactional finance application to a controlled comparison of three statistical rules and two machine learning models. Each method uses a common validation alert budget. Across five simulated histories with 2% injected events, mean average precision was 0.297 for Z-score and 0.280 for Isolation Forest. At 0.5%, Isolation Forest led on a sample of only 41 positives. The interactive demo lets a reader inspect disagreements, reveal the original synthetic labels and reverse review decisions.
 
-**Contribution statement to keep with this summary.** The project owner set the goals, approved the direction and required synthetic data. OpenAI Codex implemented the engineering changes in this series, designed and ran the experiments, created the demo and drafted the report. Independent replication and authorship of those changes by the owner are not claimed.
+**Contribution statement to keep with this summary.** The project owner set the goals, approved the direction and required synthetic data. An AI assistant implemented the engineering changes in this series, designed and ran the experiments, created the demo and drafted the report. Independent replication and authorship of those changes by the owner are not claimed.
 
 ## Two-minute walkthrough for a CS or AI interview
 

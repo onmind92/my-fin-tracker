@@ -27,4 +27,4 @@ Negate `score_samples` from both estimators to give more unusual expenses larger
 
 The generator injects spikes, shifts into night hours and short-delay copies. Ordinary events can resemble these interventions. Training data have no injected anomalies, all owners are known and timing assumptions are shared. Results describe synthetic interventions. A separate validation study would be necessary for claims about real spending or fraud.
 
-OpenAI Codex designed and implemented this experiment for the project owner's portfolio brief. The owner specified the project goals and synthetic-data constraint. Independent implementation or reproduction by the owner is not claimed.
+An AI assistant designed and implemented this experiment for the project owner's portfolio brief. The owner specified the project goals and synthetic-data constraint. Independent implementation or reproduction by the owner is not claimed.

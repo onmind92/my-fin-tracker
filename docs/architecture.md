@@ -144,7 +144,7 @@ Z-score shows the channel with the largest deviation. For Isolation Forest, the 
 
 Decisions in `anomaly_feedback` belong to a user and item. A ledger decision references the transaction and its update timestamp. Editing a transaction invalidates its previous decision and deleting it removes the row. Demo decisions reference a versioned sample. Decisions filter the review queue only. User JSON archives omit them. Database backups include them.
 
-OpenAI Codex implemented the integration, tests, replay, documentation and screenshot from the owner's brief.
+An AI assistant implemented the integration, tests, replay, documentation and screenshot from the owner's brief.
 
 ## Research boundary
 

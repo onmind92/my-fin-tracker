@@ -80,4 +80,4 @@ The runner writes `runs.csv`, `results.md`, `features.png` and `prevalence.png` 
 
 ## Contributions
 
-The project owner defined the portfolio goals, approved the research direction and required synthetic data. OpenAI Codex designed the protocol, implemented the experiment, ran the checks, inspected the results and wrote this report. Independent review and reproduction by the owner remain separate activities.
+The project owner defined the portfolio goals, approved the research direction and required synthetic data. An AI assistant designed the protocol, implemented the experiment, ran the checks, inspected the results and wrote this report. Independent review and reproduction by the owner remain separate activities.

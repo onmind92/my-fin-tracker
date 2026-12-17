@@ -1,6 +1,6 @@
 # Architecture review for the portfolio release
 
-This review covers the application at `badd792` and the portfolio branch. OpenAI Codex inspected the code and documented the trade-offs. CI results belong to the exact commit shown on the pull request. This review includes no production traffic measurements or real financial records.
+This review covers the application at `badd792` and the portfolio branch. An AI assistant inspected the code and documented the trade-offs. CI results belong to the exact commit shown on the pull request. This review includes no production traffic measurements or real financial records.
 
 ## Deployment boundaries
 

@@ -163,7 +163,7 @@ def study():
               f'<link href="https://scikit-learn.org/1.7/modules/generated/sklearn.ensemble.IsolationForest.html" color="{TEAL}">Isolation Forest</link> and '
               f'<link href="https://scikit-learn.org/1.7/modules/generated/sklearn.neighbors.LocalOutlierFactor.html" color="{TEAL}">Local Outlier Factor</link>.', 9.5, MUTED)
     y = block(y, "<b>Contributions.</b> The owner specified the portfolio goals and synthetic-data "
-              "constraint. OpenAI Codex designed and implemented the experiments, ran the checks, "
+              "constraint. An AI assistant designed and implemented the experiments, ran the checks, "
               "analyzed the outputs and prepared this report. Independent replication by the owner is pending.", 9.5, MUTED)
     assert y > 52, y
 
@@ -172,6 +172,6 @@ if __name__ == "__main__":
     DEST.parent.mkdir(parents=True, exist_ok=True)
     pdf = Canvas(str(DEST), pagesize=A4, invariant=True)
     pdf.setTitle("Ranking unusual expenses | A paired comparison on synthetic data")
-    pdf.setAuthor("OpenAI Codex for the Personal Finance Tracker project")
+    pdf.setAuthor("Personal Finance Tracker | AI-assisted research")
     study()
     pdf.save()
