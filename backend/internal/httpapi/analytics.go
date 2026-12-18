@@ -71,6 +71,15 @@ func (s *Server) netWorthHistory(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, store.ValidationError{Message: "range must be 1m, 3m, 6m, 1y or all"})
 		return
 	}
+	if r.URL.Query().Get("daily") == "1" {
+		history, err := s.store.DailyWorth(r.Context(), userID(r), rangeName, userNow(r))
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		writeJSON(w, 200, history)
+		return
+	}
 	items, err := s.store.NetWorthHistory(r.Context(), userID(r), rangeName, userNow(r))
 	if err != nil {
 		s.fail(w, r, err)

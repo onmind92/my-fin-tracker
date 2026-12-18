@@ -65,7 +65,7 @@ test('a late response from an old session cannot sign out a new user', async ({ 
 test('a restored session can download and preview its own synthetic archive', async ({ page }) => {
   await openLedger(page, 'reloaded-owner')
   await page.reload()
-  await expect(page.getByText('First user only', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', {name:'Счета'}).getByText('First user only', { exact: true })).toBeVisible()
   await button(page, 'Ещё').click()
   const pending = page.waitForEvent('download')
   await button(page, 'Резервная копия JSON').click()
@@ -81,7 +81,7 @@ test('two tabs can both write and logout clears both workspaces', async ({ page,
   const other = await context.newPage()
   await other.route('https://fonts.googleapis.com/**', route => route.abort())
   await other.goto('/')
-  await expect(other.getByText('First user only', { exact: true })).toBeVisible()
+  await expect(other.getByRole('region', {name:'Счета'}).getByText('First user only', { exact: true })).toBeVisible()
   await addAccount(page, 'From first tab', '5')
   await button(other, 'Счета').click()
   await addAccount(other, 'From second tab', '7')

@@ -9,18 +9,18 @@ import (
 )
 
 func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnly bool) ([]calculation.LedgerAccount, []calculation.LedgerTransaction, error) {
-	accountQuery := `SELECT id,opening_balance_minor,created_at FROM accounts WHERE user_id=$1`
+	accountQuery := `SELECT id,opening_balance_minor,created_at,name FROM accounts WHERE user_id=$1`
 	if activeAccountsOnly {
 		accountQuery += ` AND is_active=true`
 	}
-	rows, err := s.db.Query(ctx, accountQuery, userID)
+	rows, err := s.db.Query(ctx, accountQuery+" ORDER BY name,id", userID)
 	if err != nil {
 		return nil, nil, err
 	}
 	accounts := make([]calculation.LedgerAccount, 0)
 	for rows.Next() {
 		var item calculation.LedgerAccount
-		if err := rows.Scan(&item.ID, &item.OpeningBalanceMinor, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.OpeningBalanceMinor, &item.CreatedAt, &item.Name); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}
@@ -80,15 +80,11 @@ func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnl
 		// Revaluations move net worth without creating income, spending or cash transfers.
 		for _, a := range assets {
 			var previous int64
-			started := false
+			accounts = append(accounts, calculation.LedgerAccount{ID: a.ID, Name: a.Name, CreatedAt: a.History[0].RecordedAt, IsAsset: true, Valuations: a.History})
 			for _, v := range a.History {
 				var current int64
 				if v.Included {
 					current = v.Value
-				}
-				if !started && v.Included {
-					accounts = append(accounts, calculation.LedgerAccount{ID: a.ID, CreatedAt: v.RecordedAt, IsAsset: true})
-					started = true
 				}
 				if current != previous {
 					transactions = append(transactions, calculation.LedgerTransaction{AccountID: a.ID, Type: "valuation", AmountMinor: current - previous, OccurredAt: v.RecordedAt})
@@ -98,6 +94,14 @@ func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnl
 		}
 	}
 	return accounts, transactions, nil
+}
+
+func (s *Store) DailyWorth(ctx context.Context, userID, rangeName string, now time.Time) (calculation.WorthHistory, error) {
+	accounts, transactions, err := s.loadLedger(ctx, userID, true)
+	if err != nil {
+		return calculation.WorthHistory{}, err
+	}
+	return calculation.DailyWorth(accounts, transactions, rangeName, now), nil
 }
 
 func (s *Store) NetWorthHistory(ctx context.Context, userID, rangeName string, now time.Time) ([]domain.NetWorthPoint, error) {

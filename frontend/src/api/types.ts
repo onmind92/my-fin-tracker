@@ -102,6 +102,12 @@ export interface GoalInput {
 }
 
 export interface NetWorthPoint { date: string; net_worth_minor: number }
+export interface WorthPart {
+  name: string
+  asset: boolean
+  changes: { date: string; value_minor: number; excluded?: boolean; archived?: boolean }[]
+}
+export interface WorthHistory { points: NetWorthPoint[]; parts: WorthPart[] }
 export interface CashFlowPoint { period: string; income_minor: number; expense_minor: number; cash_flow_minor: number }
 export interface CategoryExpense { category_id?: string; category_name: string; amount_minor: number; share_percent: number }
 export interface ForecastPoint { months_from_now: number; date: string; net_worth_minor: number }

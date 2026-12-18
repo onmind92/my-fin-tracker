@@ -1,5 +1,5 @@
 import { t } from '../lib/language'
-import type { Asset, AssetInput } from './types'
+import type { Asset, AssetInput, WorthHistory } from './types'
 import type { Account, AccountType, AuthResponse, Budget, BudgetInput, CashFlowPoint, Category, CategoryExpense, CSVPreview, Dashboard, Forecast, Goal, GoalInput, NetWorthPoint, QuickParseResult, RecurringExecution, RecurringInput, RecurringTransaction, RestorePreview, TemplateInput, Transaction, TransactionInput, TransactionTemplate, Transfer, TransferInput, User } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
@@ -82,6 +82,7 @@ export const api = {
   createGoal: (body: GoalInput) => request<Goal>('/api/v1/goals', { method: 'POST', body: JSON.stringify(body) }),
   updateGoal: (id: string, body: Partial<GoalInput>) => request<Goal>(`/api/v1/goals/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   archiveGoal: (id: string) => request<void>(`/api/v1/goals/${id}`, { method: 'DELETE' }),
+  dailyWorth: (range: string) => request<WorthHistory>(`/api/v1/analytics/net-worth?range=${range}&daily=1`),
   netWorth: (range = '6m') => request<NetWorthPoint[]>(`/api/v1/analytics/net-worth?range=${range}`),
   cashFlow: (range = '6m') => request<CashFlowPoint[]>(`/api/v1/analytics/cash-flow?range=${range}`),
   expensesByCategory: (range = '6m') => request<CategoryExpense[]>(`/api/v1/analytics/expenses-by-category?range=${range}`),

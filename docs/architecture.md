@@ -90,6 +90,8 @@ Foreign keys check that references exist. Store queries also scope records to th
 
 Amounts are integer kopecks. A RUB 1.10 posting adds 110 units exactly. For each account at a cutoff, start with the opening balance, add income and incoming transfers, then subtract expenses and outgoing transfers. A transfer of amount `x` contributes `−x + x = 0` across both accounts. Counting either leg as income or spending would distort the dashboard. A goal linked to one account can still change.
 
+The daily view groups postings by account and local date, then sums changes to produce a running total. Only the last manual valuation for each day is used. Carrying it forward until the next revision preserves its original valuation date. A missing valuation never borrows a later day's price. The browser receives daily totals and change dates together, so dragging the chart makes no requests. The static portfolio preview retains its fixed sample series.
+
 The demo's six closed months contribute 15,000, 14,000, 13,000, 12,000, 11,000 and 10,000 RUB. Their mean is 75,000 / 6 = 12,500 RUB. The current month contributes 3,000 RUB to the balance and stays out of that mean. The six-month projection is 93,000 + 6 × 12,500 = 168,000 RUB. This assumes a constant monthly surplus. The example has a downward trend, which illustrates how the assumption can overstate future growth. The projection has no learned parameters or uncertainty estimate.
 
 ## Recurring writes

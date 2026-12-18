@@ -109,6 +109,10 @@ For transfers, budgets, templates and schedules send the full input on PATCH. Th
 
 Account history, net worth, cash flow and category totals accept `range=1m`, `3m`, `6m` (default), `1y` or `all`. For cash flow and category totals, a pair of dates overrides the range. For example, `?date_from=2024-02-01&date_to=2024-02-29` includes the full leap day in the user's time zone. Forecast accepts `average_window_months` of 3, 6 (default) or 12. The integer parser caps larger values at 12.
 
+GET `/analytics/net-worth?range=6m&daily=1` returns daily `points` and a list of `parts`. Each part includes its current name, an asset flag and dated balance changes in kopecks. Find the last change on or before the selected date. Omit an archived asset, display an excluded one separately and include the remaining values in the total. Past dates use the owner's local closing balance. Today stops at request time. Without `daily=1` the endpoint retains the sampled series for existing clients.
+
+The daily view uses currently active accounts. A backdated transaction or transfer can predate account creation. In that case the opening balance is applied just before the earliest known posting. Verify opening balances before importing older statements. This is a reconstruction from the current ledger and may differ from the legacy series before account creation. Account activation and renaming history are unavailable.
+
 ## Expense review
 
 GET `/analytics/anomalies?source=ledger` (default) or `?source=demo` returns `checked`, `eligible`, `threshold` and an `alerts` array in descending time order. Each alert has an opaque `id`, `version`, `occurred_at`, `category`, optional `description`, `amount_minor`, `score`, `reason` (amount, time or gap) and `feedback`. A sparse ledger can return zero eligible rows.

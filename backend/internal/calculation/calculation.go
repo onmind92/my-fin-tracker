@@ -8,6 +8,8 @@ import (
 )
 
 type LedgerAccount struct {
+	Name                string
+	Valuations          []domain.Valuation
 	IsAsset             bool
 	ID                  string
 	OpeningBalanceMinor int64
@@ -21,6 +23,16 @@ type LedgerTransaction struct {
 	OccurredAt   time.Time
 	CategoryID   *string
 	CategoryName string
+}
+
+func (t LedgerTransaction) delta() int64 {
+	switch t.Type {
+	case "valuation", "income", "transfer_in":
+		return t.AmountMinor
+	case "expense", "transfer_out":
+		return -t.AmountMinor
+	}
+	return 0
 }
 
 func NetWorthAt(accounts []LedgerAccount, transactions []LedgerTransaction, at time.Time) int64 {
@@ -37,11 +49,7 @@ func NetWorthAt(accounts []LedgerAccount, transactions []LedgerTransaction, at t
 		if _, ok := balances[transaction.AccountID]; !ok {
 			continue
 		}
-		if transaction.Type == "valuation" || transaction.Type == "income" || transaction.Type == "transfer_in" {
-			balances[transaction.AccountID] += transaction.AmountMinor
-		} else if transaction.Type == "expense" || transaction.Type == "transfer_out" {
-			balances[transaction.AccountID] -= transaction.AmountMinor
-		}
+		balances[transaction.AccountID] += transaction.delta()
 	}
 	var total int64
 	for _, balance := range balances {

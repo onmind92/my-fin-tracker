@@ -60,6 +60,22 @@ func TestAssetHistoryAndPrivateCategories(t *testing.T) {
 	if err != nil || points[len(points)-1].NetWorthMinor != after.NetWorthMinor || points[len(points)-2].NetWorthMinor != before.NetWorthMinor {
 		t.Fatal(points, err)
 	}
+	daily, err := s.DailyWorth(ctx, u, "all", at)
+	if err != nil || len(daily.Parts) != 3 || len(daily.Points) != 63 {
+		t.Fatal(err, len(daily.Parts), len(daily.Points))
+	}
+	last := len(daily.Points) - 1
+	if daily.Points[last].NetWorthMinor != after.NetWorthMinor || daily.Points[last-1].NetWorthMinor != before.NetWorthMinor {
+		t.Fatal("wrong asset inclusion date")
+	}
+	part := daily.Parts[2]
+	if !part.Asset || part.Name != "Synthetic" || len(part.Changes) != 2 || !part.Changes[0].Excluded || part.Changes[1].Excluded || part.Changes[0].Value != 12000 {
+		t.Fatal(part)
+	}
+	foreign, err := s.DailyWorth(ctx, f.other.ID, "all", at)
+	if err != nil || len(foreign.Parts) != 0 || len(foreign.Points) != 0 {
+		t.Fatal("daily history leaked", err)
+	}
 	archive, err := s.Export(ctx, f.owner, at)
 	if err != nil {
 		t.Fatal(err)
