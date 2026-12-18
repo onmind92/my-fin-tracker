@@ -1,52 +1,27 @@
 import { t, locale } from '../lib/language'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { FileUp, RotateCcw } from 'lucide-react'
 import { api } from '../api/client'
-import type {
-  Account,
-  Category,
-  CSVCorrection,
-  CSVMapping,
-  CSVPreview,
-  CSVPreviewRow,
-  RestorePreview,
-} from '../api/types'
+import type { Account, CSVPreview, RestorePreview } from '../api/types'
 import { money } from '../lib/format'
 
-const columns = {
-  date_column: 'Дата',
-  amount_column: 'Сумма',
-  type_column: 'Тип',
-  description_column: 'Описание',
-  category_column: 'Категория',
-  debit_column: 'Списание',
-  credit_column: 'Зачисление',
-  currency_column: 'Валюта',
-  status_column: 'Статус',
-} as const
-const statuses = {
-  review: 'На проверку',
-  new: 'Новая',
-  possible_duplicate: 'Возможный дубль',
-  invalid: 'Ошибка',
-} as const
 function issue(msg: string) {
   if (locale() !== 'ru-RU') return msg
   const errors: Record<string, string> = {
-    'invalid date': 'Некорректная дата',
-    'invalid amount': 'Некорректная сумма',
-    'invalid column count': 'Число столбцов не совпадает',
-    'expected RUB': 'Ожидается сумма в рублях',
-    'unconfirmed status': 'Операция не подтверждена',
-    'conflicting direction': 'Знак и тип не совпадают',
-    'unknown direction': 'Неизвестный тип операции',
-    'ambiguous debit/credit': 'Проверьте списание и зачисление',
-    'missing or reused column': 'Столбец пропущен или используется дважды',
-    'duplicate CSV header': 'Повторяется заголовок',
-    'CSV needs column headers and data rows': 'Нужны заголовки и строки данных',
-    'expected a CSV text file': 'Выберите текстовый файл CSV',
+    'multiple statement accounts': 'В файле несколько счетов. Загрузите выписку по одному счёту.',
+    'unrecognized date or amount columns':
+      'Не удалось найти дату и сумму. Проверьте, что в CSV есть заголовки банковской выписки.',
+    'import preview expired': 'Время просмотра истекло. Загрузите выписку ещё раз.',
+    'resource already exists': 'Часть операций уже добавлена. Загрузите выписку ещё раз для пересчёта.',
+    'selected account is invalid or inactive': 'Выберите действующий счёт.',
+    'CSV total too large': 'Сумма слишком велика. Загрузите выписку за более короткий период.',
+    'CSV is too large or unreadable': 'Не удалось прочитать файл. Максимальный размер 10 МБ.',
+    'parse error': 'Нарушена структура CSV. Проверьте формат файла.',
+    'duplicate CSV header': 'В CSV повторяются названия столбцов.',
+    'CSV needs column headers and data rows': 'Нужны заголовки и строки данных.',
+    'expected a CSV text file': 'Выберите текстовый файл CSV.',
   }
-  for (const [code, label] of Object.entries(errors)) if (msg.includes(code)) return msg.replace(code, label)
+  for (const [code, label] of Object.entries(errors)) if (msg.includes(code)) return label
   return msg
 }
 const sections = {
@@ -64,107 +39,65 @@ function sectionName(key: string) {
 }
 
 export default function DataPage({
-  categories,
   accounts,
   notify,
   onChanged,
-  timezone,
 }: {
-  timezone: string
-  categories: Category[]
   accounts: Account[]
   notify: (message: string) => void
   onChanged: () => Promise<void>
 }) {
-  const [csv, setCSV] = useState<CSVPreview>()
-  const [mapping, setMapping] = useState<CSVMapping>({
-    date_column: '',
-    amount_column: '',
-    type_column: '',
-    description_column: '',
-    category_column: '',
-    account_id: accounts.filter((a) => a.is_active).length === 1 ? accounts.find((a) => a.is_active)!.id : '',
-  })
-  const [selected, setSelected] = useState<number[]>([])
-  const [corrections, setCorrections] = useState<Record<number, CSVCorrection>>({})
-  const [editing, setEditing] = useState<CSVCorrection & { index: number }>()
+  const active = accounts.filter((a) => a.is_active)
+  const [statement, setStatement] = useState<{
+    name: string
+    token: string
+    account: string
+    summary?: CSVPreview['summary']
+  }>()
   const [restore, setRestore] = useState<RestorePreview>()
   const [busy, setBusy] = useState(false)
-  const analyzed = useMemo(
-    () => csv?.rows.filter((row): row is CSVPreviewRow => !Array.isArray(row)) || [],
-    [csv],
-  )
   const [problem, setProblem] = useState('')
-  const chosen = new Set(selected)
-  const totals = { income: 0, expense: 0 }
-  for (const row of analyzed) if (chosen.has(row.index)) totals[row.type] += row.amount_minor
-  function changeMapping(value: CSVMapping) {
-    setEditing(undefined)
-    setCorrections({})
-    setProblem('')
-    setMapping(value)
-    setSelected([])
-    setCSV((previous) => previous && { ...previous, rows: [], issues: [] })
-  }
-  function reportFailure(error: unknown) {
-    setProblem(error instanceof Error ? issue(error.message) : t('Не удалось обработать файл'))
-  }
-  async function uploadCSV(file: File) {
-    setBusy(true)
-    setProblem('')
-    setCSV(undefined)
-    setEditing(undefined)
-    setCorrections({})
-    setSelected([])
-    try {
-      const value = await api.csvUpload(file)
-      setCSV(value)
-      setMapping((m) => ({ ...m, ...value.mapping, account_id: m.account_id }))
-    } catch (error) {
-      reportFailure(error)
-    } finally {
-      setBusy(false)
-    }
-  }
-  async function analyze(edit?: CSVCorrection & { index: number }) {
-    if (!csv) return
+  const summary = statement?.summary
+
+  async function analyze(file: File | string) {
     setBusy(true)
     setProblem('')
     try {
-      const updates = edit
-        ? { ...corrections, [edit.index]: { type: edit.type, category_id: edit.category_id } }
-        : corrections
-      const value = await api.csvAnalyze(csv.token, mapping, updates)
-      setCorrections(updates)
-      setEditing(undefined)
-      setCSV(value)
-      setSelected(
-        value.rows
-          .filter(
-            (row): row is CSVPreviewRow =>
-              !Array.isArray(row) &&
-              row.status === 'new' &&
-              (!analyzed.length || chosen.has(row.index) || row.index === edit?.index),
-          )
-          .map((row) => row.index),
-      )
+      let next
+      if (typeof file === 'string') {
+        if (!statement) return
+        next = { name: statement.name, token: statement.token, account: file }
+      } else {
+        setStatement(undefined)
+        const upload = await api.csvUpload(file)
+        const matches = active.filter(
+          (a) => a.name.trim().toLowerCase() === upload.source_account.toLowerCase(),
+        )
+        const account = active.length === 1 ? active[0].id : matches.length === 1 ? matches[0].id : ''
+        next = { name: file.name, token: upload.token, account }
+      }
+      setStatement(next)
+      if (next.account) {
+        const result = await api.csvAnalyze(next.token, next.account)
+        setStatement({ ...next, ...result })
+      }
     } catch (error) {
-      reportFailure(error)
+      setProblem(error instanceof Error ? issue(error.message) : t('Не удалось обработать файл'))
     } finally {
       setBusy(false)
     }
   }
   async function confirmCSV() {
-    if (!csv) return
+    if (!statement?.summary?.new) return
     setBusy(true)
     setProblem('')
     try {
-      const value = await api.csvConfirm(csv.token, mapping, selected)
+      const value = await api.csvConfirm(statement.token)
       notify(`${t('Импортировано операций:')} ${value.imported}`)
-      setCSV(undefined)
+      setStatement(undefined)
       await onChanged()
     } catch (error) {
-      reportFailure(error)
+      setProblem(error instanceof Error ? issue(error.message) : t('Не удалось обработать файл'))
     } finally {
       setBusy(false)
     }
@@ -187,6 +120,7 @@ export default function DataPage({
     setProblem('')
     try {
       await api.restoreConfirm(restore.token)
+      setStatement(undefined)
       notify(t('Резервная копия импортирована'))
       setRestore(undefined)
       await onChanged()
@@ -204,247 +138,122 @@ export default function DataPage({
           {t('Импорт операций из CSV')}
         </h2>
         <p className="mt-2 text-sm text-slate-600">
-          {t('ВТБ, Т-Банк, Альфа и Сбер. Проверьте столбцы и итоговые суммы перед импортом. Только рубли.')}
+          {t(
+            'Загрузите рублёвую выписку ВТБ, Т-Банка, Альфы или Сбера. Трекер сам найдёт операции и посчитает итог.',
+          )}
         </p>
         <p className="mt-1 text-xs text-slate-500">
           {t('UTF-8 или Windows-1251, до 10 МБ. Предпросмотр ничего не меняет.')}
         </p>
-        <label className="primary mt-4 cursor-pointer focus-within:ring-2">
-          <input
-            disabled={busy}
-            type="file"
-            accept=".csv,text/csv,text/plain"
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) void uploadCSV(file)
-            }}
-          />
-          {t('Выбрать CSV')}
-        </label>
+        {!active.length ? (
+          <p className="mt-4">{t('Сначала создайте счёт')}</p>
+        ) : (
+          <label className="primary mt-4 cursor-pointer focus-within:ring-2">
+            <input
+              disabled={busy}
+              type="file"
+              accept=".csv,text/csv,text/plain"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) void analyze(file)
+              }}
+            />
+            {t('Выбрать CSV')}
+          </label>
+        )}
         {busy && <p role="status">{t('Загрузка…')}</p>}
         {problem && (
           <p role="alert" className="mt-3 break-words text-sm text-rose-700">
             {problem}
           </p>
         )}
-        {csv && (
-          <div className="mt-5 space-y-4">
-            <label className="block">
-              <span className="label">{t('Счёт')}</span>
-              <select
-                disabled={busy}
-                className="field"
-                value={mapping.account_id}
-                onChange={(e) => changeMapping({ ...mapping, account_id: e.target.value })}
-              >
-                <option value="">{t('Выберите счёт')}</option>
-                {accounts
-                  .filter((a) => a.is_active)
-                  .map((a) => (
+        {statement && (
+          <div className="mt-4 space-y-3 text-sm">
+            <p className="break-all font-medium">{statement.name}</p>
+            {active.length > 1 ? (
+              <label className="block">
+                {t('Счёт')}
+                <select
+                  className="input mt-1 w-full"
+                  disabled={busy}
+                  value={statement.account}
+                  onChange={(e) => void analyze(e.target.value)}
+                >
+                  <option value="">{t('Выберите счёт')}</option>
+                  {active.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>
                   ))}
-              </select>
-            </label>
-            {!accounts.some((a) => a.is_active) && <p>{t('Сначала создайте счёт')}</p>}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(Object.keys(columns) as (keyof typeof columns)[]).map((key) => (
-                <label key={key} className="min-w-0">
-                  <span className="label">{t(columns[key])}</span>
-                  <select
-                    disabled={busy}
-                    className="field"
-                    value={mapping[key] || ''}
-                    onChange={(e) => {
-                      const next = { ...mapping, [key]: e.target.value }
-                      if (e.target.value) {
-                        if (key === 'amount_column') {
-                          next.debit_column = ''
-                          next.credit_column = ''
-                        }
-                        if (key === 'debit_column' || key === 'credit_column') next.amount_column = ''
-                      }
-                      changeMapping(next)
-                    }}
-                  >
-                    <option value="">—</option>
-                    {csv.headers.map((h) => (
-                      <option key={h}>{h}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-            <p className="text-sm text-slate-500">
-              {t(
-                'Укажите сумму со знаком или два отдельных столбца. Строки с неясным направлением и переводы требуют проверки.',
-              )}
-            </p>
-            <button
-              disabled={
-                busy ||
-                !mapping.date_column ||
-                !(mapping.amount_column || mapping.debit_column || mapping.credit_column) ||
-                !mapping.account_id
-              }
-              onClick={() => void analyze()}
-              className="rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-50"
-            >
-              {t('Проверить строки')}
-            </button>
-            {csv.issues?.length ? (
-              <details
-                role="alert"
-                className="max-h-44 overflow-auto rounded-xl bg-rose-50 p-3 text-sm text-rose-800"
-              >
-                <summary>
-                  {t('Ошибки в файле (')}
-                  {csv.issues.length}) · {issue(csv.issues[0])}
-                </summary>
-                {csv.issues.slice(1).map((msg, i) => (
-                  <p key={i}>{issue(msg)}</p>
-                ))}
-              </details>
-            ) : null}
-            {analyzed.length > 0 && (
-              <>
-                <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm">
-                  <b>
-                    {t('Выбрано')} {selected.length} / {analyzed.length}
-                  </b>
-                  <p className="text-emerald-700">
-                    {t('Доход')} · {money(totals.income)}
-                  </p>
-                  <p className="text-rose-700">
-                    {t('Расход')} · {money(totals.expense)}
-                  </p>
-                  <p className="font-semibold">
-                    {t('Изменение баланса')} · {money(totals.income - totals.expense)}
-                  </p>
-                </div>
-                <div className="max-h-96 overflow-auto overscroll-contain text-sm">
-                  {analyzed.map((row) => (
-                    <div key={row.index} className="border-b py-3">
-                      <label className="flex items-center gap-3">
-                        <input
-                          className="h-5 w-5 shrink-0 accent-forest"
-                          type="checkbox"
-                          checked={chosen.has(row.index)}
-                          disabled={busy || row.status === 'invalid'}
-                          onChange={(e) =>
-                            setSelected((current) =>
-                              e.target.checked
-                                ? [...current, row.index]
-                                : current.filter((i) => i !== row.index),
-                            )
-                          }
-                        />
-                        <span className="min-w-0 flex-1 break-words">
-                          <span className="block text-xs text-slate-500">
-                            № {row.index + 1} ·{' '}
-                            <span className={row.status === 'new' ? 'text-emerald-700' : 'text-amber-700'}>
-                              {t(statuses[row.status])}
-                            </span>
-                          </span>
-                          {row.type && (
-                            <>
-                              <b className={row.type === 'expense' ? 'text-rose-700' : 'text-emerald-700'}>
-                                {row.type === 'expense' ? '−' : '+'}
-                                {money(row.amount_minor)}
-                              </b>{' '}
-                              ·{' '}
-                              {new Date(row.date).toLocaleString(locale(), {
-                                timeZone: timezone,
-                                dateStyle: 'short',
-                                timeStyle: 'short',
-                              })}
-                              <span className="block">{row.description || t('Без описания')}</span>
-                              <span className="block text-xs text-slate-500">
-                                {row.category && row.category !== row.resolved ? row.category + ' → ' : ''}
-                                {row.resolved || t('Без категории')}
-                              </span>
-                            </>
-                          )}
-                        </span>
-                      </label>
-                      {row.status !== 'invalid' &&
-                        (editing?.index === row.index ? (
-                          <div className="mt-2 grid gap-2">
-                            <select
-                              className="field"
-                              aria-label={t('Тип')}
-                              value={editing.type}
-                              disabled={busy}
-                              onChange={(e) =>
-                                setEditing({
-                                  ...editing,
-                                  type: e.target.value === 'income' ? 'income' : 'expense',
-                                  category_id: '',
-                                })
-                              }
-                            >
-                              <option value="expense">{t('Расход')}</option>
-                              <option value="income">{t('Доход')}</option>
-                            </select>
-                            <select
-                              className="field"
-                              aria-label={t('Категория')}
-                              value={editing.category_id}
-                              disabled={busy}
-                              onChange={(e) => setEditing({ ...editing, category_id: e.target.value })}
-                            >
-                              <option value="">{t('Без категории')}</option>
-                              {categories
-                                .filter((c) => c.type === editing.type)
-                                .map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.icon} {c.name}
-                                  </option>
-                                ))}
-                            </select>
-                            <div className="flex gap-4">
-                              <button
-                                className="primary"
-                                disabled={busy}
-                                onClick={() => void analyze(editing)}
-                              >
-                                {t('Проверить правку')}
-                              </button>
-                              <button disabled={busy} onClick={() => setEditing(undefined)}>
-                                {t('Отмена')}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            className="ml-8 py-2 text-sm font-semibold text-forest"
-                            disabled={busy || !!editing}
-                            onClick={() =>
-                              setEditing({
-                                index: row.index,
-                                type: row.type,
-                                category_id: row.category_id ?? '',
-                              })
-                            }
-                          >
-                            {t('Редактировать')}
-                          </button>
-                        ))}
+                </select>
+              </label>
+            ) : (
+              <p>
+                {t('Счёт')} · {active[0]?.name}
+              </p>
+            )}
+            {summary && (
+              <div aria-live="polite" className="space-y-3">
+                {summary.new > 0 ? (
+                  <dl className="space-y-2 rounded-xl bg-slate-50 p-4">
+                    <div className="flex flex-wrap justify-between gap-1">
+                      <dt>{t('Доход')}</dt>
+                      <dd className="text-forest">{money(summary.income_minor)}</dd>
                     </div>
-                  ))}
-                </div>
-                <button
-                  disabled={busy || !!editing || !selected.length}
-                  onClick={() => void confirmCSV()}
-                  className="primary"
-                >
-                  {t('Импортировать выбранные (')}
-                  {selected.length})
-                </button>
-              </>
+                    <div className="flex flex-wrap justify-between gap-1">
+                      <dt>{t('Расход')}</dt>
+                      <dd>{money(summary.expense_minor)}</dd>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-1 border-t pt-2 font-semibold">
+                      <dt>{t('Изменение баланса')}</dt>
+                      <dd>{money(summary.income_minor - summary.expense_minor)}</dd>
+                    </div>
+                    {summary.uncategorized > 0 && (
+                      <div className="flex justify-between">
+                        <dt>{t('Без категории')}</dt>
+                        <dd>{summary.uncategorized}</dd>
+                      </div>
+                    )}
+                  </dl>
+                ) : (
+                  <p className="font-semibold">{t('Нет новых операций для импорта')}</p>
+                )}
+                {summary.duplicates + summary.transfers + summary.unclear + summary.invalid > 0 && (
+                  <div className="rounded-xl bg-amber-50 p-3 text-amber-900">
+                    <p className="font-semibold">
+                      {t('Пропущено')} ·{' '}
+                      {summary.duplicates + summary.transfers + summary.unclear + summary.invalid}
+                    </p>
+                    {summary.duplicates > 0 && (
+                      <p>
+                        {t('Возможные дубли')} · {summary.duplicates}
+                      </p>
+                    )}
+                    {summary.transfers > 0 && (
+                      <p>
+                        {t('Возможные переводы')} · {summary.transfers}
+                      </p>
+                    )}
+                    {summary.unclear > 0 && (
+                      <p>
+                        {t('Неясное направление платежа')} · {summary.unclear}
+                      </p>
+                    )}
+                    {summary.invalid > 0 && (
+                      <p>
+                        {t('Ошибки, другая валюта или неподтверждённые операции')} · {summary.invalid}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {summary.new > 0 && (
+                  <button className="primary w-full" disabled={busy} onClick={() => void confirmCSV()}>
+                    {t('Импортировать')} ({summary.new})
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

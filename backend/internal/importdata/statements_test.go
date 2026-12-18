@@ -39,6 +39,26 @@ func TestBankLayouts(t *testing.T) {
 		})
 	}
 }
+func TestStatementEvidence(t *testing.T) {
+	h := []string{"Дата документа", "Сумма документа", "Счёт", "Статус"}
+	rows := [][]string{{"01.05.2024", "7", "Card", "OK"}, {"02.05.2024", "-4", "Card", "FAILED"}}
+	p, _ := Parse(h, rows, Guess(h), time.UTC)
+	if len(p) != 1 || !p[0].Review {
+		t.Fatal(p)
+	}
+	rows[1][3] = "OK"
+	p, _ = Parse(h, rows, Guess(h), time.UTC)
+	if len(p) != 2 || p[0].Review || p[0].Type != "income" || p[1].Type != "expense" {
+		t.Fatal(p)
+	}
+	if name, err := StatementAccount(h, rows); name != "Card" || err != nil {
+		t.Fatal(name, err)
+	}
+	rows[1][2] = "Other"
+	if _, err := StatementAccount(h, rows); err == nil {
+		t.Fatal("mixed accounts")
+	}
+}
 func TestBankSafeguards(t *testing.T) {
 	for _, v := range []string{"1e3", "--12", "+-1", "5,111", "-999999999999999999", "1.2.3", "12 34", "-", "15 USD", "3,", "9.-1"} {
 		if _, err := parseAmount(v); err == nil {

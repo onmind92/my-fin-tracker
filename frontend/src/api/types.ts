@@ -49,10 +49,19 @@ export interface TransferInput { from_account_id:string;to_account_id:string;amo
 export interface Budget { id:string;category_id:string;category_name:string;amount_minor:number;period:'monthly';start_date:string;end_date?:string;is_active:boolean;spent_minor:number;remaining_minor:number;usage_percent:number;days_remaining:number;projected_spend_minor:number }
 export interface BudgetInput { category_id:string;amount_minor:number;period:'monthly';start_date:string;end_date?:string;is_active?:boolean }
 export interface RecurringExecution { id:string;recurring_transaction_id:string;scheduled_for:string;executed_at:string;transaction_id?:string;status:'success'|'skipped'|'failed';error_message?:string }
-export interface CSVMapping { date_column:string;amount_column:string;type_column:string;description_column:string;category_column:string;account_id:string;credit_column?:string;debit_column?:string;currency_column?:string;status_column?:string }
-export interface CSVCorrection {type:TransactionType;category_id:string}
-export interface CSVPreviewRow {index:number;date:string;type:TransactionType;amount_minor:number;description:string;category:string;resolved:string;category_id?:string;status:'new'|'possible_duplicate'|'invalid'|'review'}
-export interface CSVPreview { token:string;headers:string[];rows:Array<string[]|CSVPreviewRow>;issues?:string[];mapping?:CSVMapping }
+export interface CSVPreview {
+  token: string
+  summary: {
+    new: number
+    income_minor: number
+    expense_minor: number
+    uncategorized: number
+    duplicates: number
+    transfers: number
+    unclear: number
+    invalid: number
+  }
+}
 export interface RestorePreview { token:string;archive_id:string;already_imported:boolean;counts:Record<string,number> }
 
 export interface TransactionTemplate {

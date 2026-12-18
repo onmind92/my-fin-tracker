@@ -1,6 +1,6 @@
 import { t } from '../lib/language'
-import type { Asset, AssetInput, CSVCorrection } from './types'
-import type { Account, AccountType, AuthResponse, Budget, BudgetInput, CashFlowPoint, Category, CategoryExpense, CSVMapping, CSVPreview, Dashboard, Forecast, Goal, GoalInput, NetWorthPoint, QuickParseResult, RecurringExecution, RecurringInput, RecurringTransaction, RestorePreview, TemplateInput, Transaction, TransactionInput, TransactionTemplate, Transfer, TransferInput, User } from './types'
+import type { Asset, AssetInput } from './types'
+import type { Account, AccountType, AuthResponse, Budget, BudgetInput, CashFlowPoint, Category, CategoryExpense, CSVPreview, Dashboard, Forecast, Goal, GoalInput, NetWorthPoint, QuickParseResult, RecurringExecution, RecurringInput, RecurringTransaction, RestorePreview, TemplateInput, Transaction, TransactionInput, TransactionTemplate, Transfer, TransferInput, User } from './types'
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
 let session = { csrfToken: '' }
@@ -96,9 +96,9 @@ export const api = {
   updateRecurring: (id:string,body:RecurringInput) => request<RecurringTransaction>(`/api/v1/recurring-transactions/${id}`,{method:'PATCH',body:JSON.stringify(body)}),
   disableRecurring: (id:string) => request<void>(`/api/v1/recurring-transactions/${id}`,{method:'DELETE'}),
   recurringExecutions:(id:string)=>request<RecurringExecution[]>(`/api/v1/recurring-transactions/${id}/executions`),
-  csvUpload:(file:File)=>upload<CSVPreview>('/api/v1/import/csv/preview',file),
-  csvAnalyze:(token:string,mapping:CSVMapping,corrections:Record<number,CSVCorrection>)=>request<CSVPreview>('/api/v1/import/csv/preview',{method:'POST',body:JSON.stringify({token,mapping,corrections})}),
-  csvConfirm:(token:string,mapping:CSVMapping,row_indexes:number[])=>request<{imported:number}>('/api/v1/import/csv/confirm',{method:'POST',body:JSON.stringify({token,mapping,row_indexes})}),
+  csvUpload:(file:File)=>upload<{token:string;source_account:string}>('/api/v1/import/csv/preview?automatic=1',file),
+  csvAnalyze:(token:string,account_id:string)=>request<CSVPreview>('/api/v1/import/csv/preview',{method:'POST',body:JSON.stringify({token,account_id})}),
+  csvConfirm:(token:string)=>request<{imported:number}>('/api/v1/import/csv/confirm',{method:'POST',body:JSON.stringify({token})}),
   restoreUpload:(file:File)=>upload<RestorePreview>('/api/v1/restore/json/preview',file),
   restoreConfirm:(token:string)=>request<Record<string,number>>('/api/v1/restore/json/confirm',{method:'POST',body:JSON.stringify({token})}),
   downloadExport: (path: 'json' | 'transactions.csv') =>

@@ -42,21 +42,20 @@ export function useLanguage() {
 export const locale = () => (language === 'ru' ? 'ru-RU' : 'en-GB')
 
 const english = {
-  'Проверить правку': 'Check correction',
-  'На проверку': 'Review',
-  Списание: 'Debit',
-  Зачисление: 'Credit',
-  Валюта: 'Currency',
-  Статус: 'Status',
-  Выбрано: 'Selected',
+  'Нет новых операций для импорта': 'No new transactions to import',
+  Пропущено: 'Skipped',
+  'Возможные дубли': 'Possible duplicates',
+  'Возможные переводы': 'Possible transfers',
+  'Неясное направление платежа': 'Unclear payment direction',
+  'Ошибки, другая валюта или неподтверждённые операции':
+    'Errors, other currencies or unconfirmed transactions',
+  Импортировать: 'Import',
   'Изменение баланса': 'Balance change',
   'Выберите счёт': 'Select an account',
-  'ВТБ, Т-Банк, Альфа и Сбер. Проверьте столбцы и итоговые суммы перед импортом. Только рубли.':
-    'VTB, T-Bank, Alfa and Sber. Check columns and totals before import. RUB only.',
+  'Загрузите рублёвую выписку ВТБ, Т-Банка, Альфы или Сбера. Трекер сам найдёт операции и посчитает итог.':
+    'Upload a RUB statement from VTB, T-Bank, Alfa or Sber. The tracker finds transactions and calculates totals automatically.',
   'UTF-8 или Windows-1251, до 10 МБ. Предпросмотр ничего не меняет.':
     'UTF-8 or Windows-1251, up to 10 MB. Preview saves nothing.',
-  'Укажите сумму со знаком или два отдельных столбца. Строки с неясным направлением и переводы требуют проверки.':
-    'Choose signed amounts or separate debit and credit columns. Review unclear directions and transfers.',
   Меню: 'Menu',
   Закрыть: 'Close',
   'Выписка CSV': 'Bank statement CSV',
@@ -103,8 +102,6 @@ const english = {
   'Импорт операций из CSV': 'CSV transactions',
   'Восстановление из JSON': 'Restore JSON backup',
   Архив: 'Archive',
-  Новая: 'New',
-  'Возможный дубль': 'Possible duplicate',
   Ошибка: 'Invalid',
   Шаблоны: 'Templates',
   Сумма: 'Amount',
@@ -401,9 +398,6 @@ const english = {
   'Предпросмотр не меняет данные. Поддерживаются запятая, точка с запятой и UTF-8 с BOM.':
     'Preview leaves your data intact. Comma and semicolon separators and UTF-8 BOM are supported.',
   'Выбрать CSV': 'Choose CSV',
-  'Проверить строки': 'Check rows',
-  'Ошибки в файле (': 'File errors (',
-  'Импортировать выбранные (': 'Import selected (',
   'При импорте записи получат новые идентификаторы. Существующие данные сохранятся.':
     'Imported records receive new IDs. Existing records stay in place.',
   'Выбрать копию JSON': 'Choose JSON backup',

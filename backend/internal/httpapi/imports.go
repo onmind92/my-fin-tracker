@@ -20,6 +20,7 @@ type importSession struct {
 	UserID, Kind       string
 	Expires            time.Time
 	CSV                []byte
+	Automatic          bool
 	UploadID, Timezone string
 	Mapping            importdata.Mapping
 	Rows               map[int]store.ImportTransaction
@@ -76,6 +77,7 @@ func (m *importSessions) remove(token string) {
 }
 
 type csvPreviewRequest struct {
+	AccountID   string             `json:"account_id"`
 	Token       string             `json:"token"`
 	Mapping     importdata.Mapping `json:"mapping"`
 	Corrections map[int]struct {
@@ -83,6 +85,17 @@ type csvPreviewRequest struct {
 		CategoryID string `json:"category_id"`
 	} `json:"corrections"`
 }
+type csvSummary struct {
+	New           int   `json:"new"`
+	Income        int64 `json:"income_minor"`
+	Expense       int64 `json:"expense_minor"`
+	Uncategorized int   `json:"uncategorized"`
+	Duplicates    int   `json:"duplicates"`
+	Transfers     int   `json:"transfers"`
+	Unclear       int   `json:"unclear"`
+	Invalid       int   `json:"invalid"`
+}
+
 type csvRowPreview struct {
 	CategoryID  *string   `json:"category_id,omitempty"`
 	Resolved    string    `json:"resolved"`
@@ -114,8 +127,17 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, r, store.ValidationError{Message: err.Error()})
 			return
 		}
+		if session.Automatic {
+			if request.AccountID == "" || request.Mapping != (importdata.Mapping{}) || request.Corrections != nil {
+				s.fail(w, r, store.ValidationError{Message: "expected account only"})
+				return
+			}
+			request.Mapping = importdata.Guess(headers)
+			request.Mapping.AccountID = request.AccountID
+		}
 		parsed, issues := importdata.Parse(headers, rows, request.Mapping, userNow(r).Location())
-		preview := make([]csvRowPreview, 0, len(rows))
+		var preview []csvRowPreview
+		summary := csvSummary{Invalid: len(rows) - len(parsed)}
 		session.Mapping = request.Mapping
 		session.Timezone = currentAuth(r).User.Timezone
 		session.Rows = make(map[int]store.ImportTransaction)
@@ -133,9 +155,21 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 		}
 		account, accountErr := s.store.GetAccount(r.Context(), userID(r), request.Mapping.AccountID)
 		if accountErr != nil || !account.IsActive {
+			if session.Automatic {
+				s.fail(w, r, store.ValidationError{Message: "selected account is invalid or inactive"})
+				return
+			}
 			issues = append(issues, "selected account is invalid or inactive")
 		}
 		for _, item := range parsed {
+			if session.Automatic && item.Review {
+				if item.Transfer {
+					summary.Transfers++
+				} else {
+					summary.Unclear++
+				}
+				continue
+			}
 			seen[item.Index] = true
 			description := item.Description
 			var categoryID *string
@@ -179,7 +213,7 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			status := "new"
-			if !edited && (item.Review || (item.Category != "" && categoryID == nil)) {
+			if !edited && (item.Review || (!session.Automatic && item.Category != "" && categoryID == nil)) {
 				status = "review"
 			}
 			if accountErr != nil || !account.IsActive {
@@ -197,10 +231,30 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 				}
 				key := fingerprint{item.Date.UnixMicro(), item.AmountMinor, item.Type, description}
 				if duplicate || fingerprints[key] {
+					if session.Automatic {
+						summary.Duplicates++
+						continue
+					}
 					status = "possible_duplicate"
 				}
 				fingerprints[key] = true
 				session.Rows[item.Index] = input
+			}
+			if session.Automatic {
+				summary.New++
+				if categoryID == nil {
+					summary.Uncategorized++
+				}
+				total := &summary.Expense
+				if item.Type == "income" {
+					total = &summary.Income
+				}
+				if *total > 9007199254740991-item.AmountMinor {
+					s.fail(w, r, store.ValidationError{Message: "CSV total too large"})
+					return
+				}
+				*total += item.AmountMinor
+				continue
 			}
 			preview = append(preview, csvRowPreview{CategoryID: categoryID, Resolved: resolved, Index: item.Index, Date: item.Date, Type: item.Type, AmountMinor: item.AmountMinor, Description: item.Description, Category: item.Category, Status: status})
 		}
@@ -210,17 +264,21 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		token, ok := s.imports.revise(request.Token, session)
+		if !ok {
+			writeJSON(w, 410, map[string]string{"error": "import preview expired"})
+			return
+		}
+		if session.Automatic {
+			writeJSON(w, http.StatusOK, map[string]any{"token": token, "summary": summary})
+			return
+		}
 		for index := range rows {
 			if !seen[index] {
 				preview = append(preview, csvRowPreview{Index: index, Status: "invalid"})
 			}
 		}
 		sort.Slice(preview, func(i, j int) bool { return preview[i].Index < preview[j].Index })
-		token, ok := s.imports.revise(request.Token, session)
-		if !ok {
-			writeJSON(w, 410, map[string]string{"error": "import preview expired"})
-			return
-		}
 		writeJSON(w, http.StatusOK, map[string]any{"token": token, "headers": headers, "rows": preview, "issues": issues})
 		return
 	}
@@ -234,7 +292,22 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, store.ValidationError{Message: err.Error()})
 		return
 	}
-	token := s.imports.put(importSession{UserID: userID(r), Kind: "csv", UploadID: uuid.NewString(), CSV: data})
+	session := importSession{UserID: userID(r), Kind: "csv", UploadID: uuid.NewString(), CSV: data, Automatic: r.URL.Query().Get("automatic") == "1"}
+	if session.Automatic {
+		m := importdata.Guess(headers)
+		if m.DateColumn == "" || (m.AmountColumn == "" && m.Debit == "" && m.Credit == "") {
+			s.fail(w, r, store.ValidationError{Message: "unrecognized date or amount columns"})
+			return
+		}
+		account, err := importdata.StatementAccount(headers, rows)
+		if err != nil {
+			s.fail(w, r, store.ValidationError{Message: err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"token": s.imports.put(session), "source_account": account})
+		return
+	}
+	token := s.imports.put(session)
 	writeJSON(w, http.StatusOK, map[string]any{"token": token, "headers": headers, "mapping": importdata.Guess(headers), "rows": importdata.PreviewRows(rows, 10), "expires_in_seconds": 900})
 }
 func (s *Server) csvConfirm(w http.ResponseWriter, r *http.Request) {
@@ -251,6 +324,16 @@ func (s *Server) csvConfirm(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusGone, map[string]string{"error": "import preview expired"})
 		return
 	}
+	if session.Automatic {
+		if request.RowIndexes != nil || request.Mapping != (importdata.Mapping{}) {
+			s.fail(w, r, store.ValidationError{Message: "expected preview token only"})
+			return
+		}
+		request.Mapping = session.Mapping
+		for i := range session.Rows {
+			request.RowIndexes = append(request.RowIndexes, i)
+		}
+	}
 	if session.Rows == nil || session.Mapping != request.Mapping || session.Timezone != currentAuth(r).User.Timezone {
 		s.fail(w, r, store.ValidationError{Message: "repeat preview after changing mapping or timezone"})
 		return
@@ -265,7 +348,7 @@ func (s *Server) csvConfirm(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, item)
 	}
-	count, err := s.store.ConfirmCSV(r.Context(), userID(r), session.UploadID, session.Timezone, items)
+	count, err := s.store.ConfirmCSV(r.Context(), userID(r), session.UploadID, session.Timezone, items, session.Automatic)
 	if err != nil {
 		s.fail(w, r, err)
 		return

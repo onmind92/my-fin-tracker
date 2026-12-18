@@ -486,7 +486,7 @@ export function SessionWorkspace({
                   onDelete={deleteBudget}
                 />
               ) : page === 'data' ? (
-                <DataPage categories={categories} timezone={user.timezone} accounts={accounts} notify={notify} onChanged={load} />
+                <DataPage accounts={accounts} notify={notify} onChanged={load} />
               ) : page === 'settings' ? (
                 <SettingsPage
                   user={user}

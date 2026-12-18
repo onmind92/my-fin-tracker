@@ -33,7 +33,7 @@ type Parsed struct {
 	Type                  string
 	AmountMinor           int64
 	Description, Category string
-	Review                bool
+	Review, Transfer      bool
 }
 
 func norm(s string) string {
@@ -58,7 +58,7 @@ func Guess(headers []string) Mapping {
 		return ""
 	}
 	m := Mapping{
-		DateColumn:        find("дата операции", "дата и время операции", "дата и время", "дата совершения операции", "дата транзакции", "дата платежа", "дата обработки", "дата проводки", "дата", "date", "transaction date"),
+		DateColumn:        find("дата и время операции", "дата операции", "дата и время", "дата совершения операции", "дата транзакции", "дата платежа", "дата обработки", "дата проводки", "дата", "date", "transaction date", "дата проведения операции", "дата совершения", "дата документа", "дата и время совершения операции", "datetime", "timestamp"),
 		TypeColumn:        find("направление операции", "тип операции", "вид операции", "тип", "type", "direction"),
 		DescriptionColumn: find("описание", "описание операции", "назначение платежа", "назначение", "детали операции", "содержание операции", "наименование операции", "комментарий", "место совершения операции", "получатель", "description", "merchant"),
 		CategoryColumn:    find("категория", "категория операции", "category"),
@@ -71,7 +71,11 @@ func Guess(headers []string) Mapping {
 		return m
 	}
 	for _, pair := range [][2]string{
-		{"сумма в валюте счета", "валюта счета"}, {"сумма операции в валюте счета", "валюта счета"}, {"сумма платежа", "валюта платежа"}, {"сумма по счету", "валюта счета"}, {"сумма операции", "валюта операции"}, {"сумма транзакции", "валюта транзакции"}, {"сумма", "валюта"}, {"amount", "currency"},
+		{"сумма в валюте счета", "валюта счета"}, {"сумма операции в валюте счета", "валюта счета"},
+		{"сумма платежа", "валюта платежа"}, {"сумма по счету", "валюта счета"},
+		{"сумма в валюте карты", "валюта карты"}, {"сумма операции", "валюта операции"},
+		{"сумма транзакции", "валюта транзакции"}, {"сумма", "валюта"}, {"amount", "currency"},
+		{"transaction amount", "transaction currency"}, {"сумма документа", "валюта документа"},
 	} {
 		if col := find(pair[0]); col != "" {
 			m.AmountColumn = col
@@ -83,6 +87,34 @@ func Guess(headers []string) Mapping {
 		}
 	}
 	return m
+}
+
+// Automatic imports target one ledger account. Never merge a multi-account export silently.
+func StatementAccount(headers []string, rows [][]string) (string, error) {
+	var name string
+	for i, h := range headers {
+		switch norm(h) {
+		case "account", "счет", "номер счета", "счет списания/зачисления", "account number":
+			var first string
+			for _, row := range rows {
+				if len(row) != len(headers) {
+					continue
+				}
+				value := strings.TrimSpace(row[i])
+				if value == "" {
+					continue
+				}
+				if first != "" && norm(first) != norm(value) {
+					return "", errors.New("multiple statement accounts")
+				}
+				first = value
+			}
+			if first != "" {
+				name = first
+			}
+		}
+	}
+	return name, nil
 }
 
 func Read(data []byte) ([]string, [][]string, error) {
@@ -173,8 +205,9 @@ func Parse(headers []string, rows [][]string, m Mapping, location *time.Location
 		used[col] = true
 	}
 	var result []Parsed
-	// Preserve the tracker CSV convention (date,amount) when remapping the value column.
-	standard := norm(m.DateColumn) == "date" && norm(Guess(headers).AmountColumn) == "amount"
+	// A negative posting in the same amount column establishes a signed statement.
+	signed := norm(m.DateColumn) == "date" && norm(Guess(headers).AmountColumn) == "amount"
+	var unsigned []int
 	issues := []string{}
 	for i, row := range rows {
 		fail := func(msg string) { issues = append(issues, fmt.Sprintf("№ %d · %s", i+1, msg)) }
@@ -234,7 +267,8 @@ func Parse(headers []string, rows [][]string, m Mapping, location *time.Location
 			kind = "expense"
 		}
 		review := false
-		switch norm(get(m.TypeColumn)) {
+		direction := norm(get(m.TypeColumn))
+		switch direction {
 		case "expense", "расход", "списание", "списано", "дебет", "debit", "покупка", "оплата", "оплата товаров и услуг", "комиссия", "снятие наличных":
 			if amount > 0 && (split || strings.HasPrefix(raw, "+")) {
 				fail("conflicting direction")
@@ -247,7 +281,7 @@ func Parse(headers []string, rows [][]string, m Mapping, location *time.Location
 				continue
 			}
 		case "":
-			review = !standard && !split && amount > 0 && !strings.HasPrefix(raw, "+")
+			review = !split && amount > 0 && !strings.HasPrefix(raw, "+")
 		default:
 			if !split && amount > 0 && !strings.HasPrefix(raw, "+") {
 				fail("unknown direction")
@@ -257,13 +291,23 @@ func Parse(headers []string, rows [][]string, m Mapping, location *time.Location
 		}
 		category, description := get(m.CategoryColumn), get(m.DescriptionColumn)
 		label := norm(category + " " + description + " " + get(m.TypeColumn))
-		if strings.Contains(label, "перевод") || strings.Contains(label, "transfer") || strings.Contains(label, "между своими") {
-			review = true
+		transfer := strings.Contains(label, "перевод") || strings.Contains(label, "transfer") || strings.Contains(label, "между своими")
+		if !split && direction == "" && !transfer {
+			if amount < 0 {
+				signed = true
+			} else if review {
+				unsigned = append(unsigned, len(result))
+			}
 		}
 		if amount < 0 {
 			amount = -amount
 		}
-		result = append(result, Parsed{Index: i, Date: date, Type: kind, AmountMinor: amount, Description: description, Category: category, Review: review})
+		result = append(result, Parsed{Index: i, Date: date, Type: kind, AmountMinor: amount, Description: description, Category: category, Review: review || transfer, Transfer: transfer})
+	}
+	if signed {
+		for _, i := range unsigned {
+			result[i].Review = false
+		}
 	}
 	return result, issues
 }

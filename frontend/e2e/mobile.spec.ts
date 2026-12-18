@@ -62,24 +62,17 @@ test('mobile navigation, private categories, valuations and statement review', a
     '03.04.2025 09:00;OK;-12,34;RUB;Учёба;Книга',
     '03.04.2025 10:00;OK;-200;RUB;Переводы;Перевод',
     '03.04.2025 11:00;FAILED;-400;RUB;Такси;Поездка',
-    '03.04.2025 12:00;OK;10;RUB;Неизвестно;Тетрадь',
+    '03.04.2025 12:00;OK;-10;RUB;Неизвестно;Тетрадь',
   ].join('\n')
   await page
     .getByLabel('Выбрать CSV')
     .setInputFiles({ name: 'test.csv', mimeType: 'text/csv', buffer: Buffer.from(data) })
-  await tap('Проверить строки')
-  await expect(page.getByText('Возможный дубль')).toBeVisible()
-  await expect(page.getByText('На проверку')).toHaveCount(2)
-  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(1)
-  await button(page, 'Редактировать').last().tap()
-  await page.getByRole('combobox', { name: 'Тип', exact: true }).last().selectOption('expense')
-  await page
-    .getByRole('combobox', { name: 'Категория', exact: true })
-    .last()
-    .selectOption({ label: '🎓 Учёба' })
-  await tap('Проверить правку')
-  await expect(page.getByText('Неизвестно → Учёба')).toBeVisible()
-  await tap('Импортировать выбранные (2)')
+  await expect(page.getByText('Возможные дубли · 1')).toBeVisible()
+  await expect(page.getByText('Возможные переводы · 1')).toBeVisible()
+  await expect(page.getByText('Пропущено · 3')).toBeVisible()
+  await expect(page.getByText('Без категории').locator('..')).toContainText('1')
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await tap('Импортировать (2)')
   await expect(page.getByText('Импортировано операций: 2')).toBeVisible()
   await go('Счета')
   await expect(page.getByRole('article')).toContainText('72,66')
