@@ -10,16 +10,23 @@ function issue(msg: string) {
   const errors: Record<string, string> = {
     'multiple statement accounts': 'В файле несколько счетов. Загрузите выписку по одному счёту.',
     'unrecognized date or amount columns':
-      'Не удалось найти дату и сумму. Проверьте, что в CSV есть заголовки банковской выписки.',
+      'Не удалось найти дату и сумму. Проверьте, что в файле есть заголовки банковской выписки.',
     'import preview expired': 'Время просмотра истекло. Загрузите выписку ещё раз.',
     'resource already exists': 'Часть операций уже добавлена. Загрузите выписку ещё раз для пересчёта.',
     'selected account is invalid or inactive': 'Выберите действующий счёт.',
     'CSV total too large': 'Сумма слишком велика. Загрузите выписку за более короткий период.',
     'CSV is too large or unreadable': 'Не удалось прочитать файл. Максимальный размер 10 МБ.',
+    'cannot read XLSX workbook':
+      'Не удалось прочитать Excel. Сохраните файл в формате .xlsx без пароля и повторите загрузку.',
+    'save as an unprotected XLSX or CSV file': 'Сохраните файл без пароля в формате .xlsx или CSV.',
+    'XLSX workbook is too large': 'Слишком большая таблица. Загрузите выписку за более короткий период.',
+    'multiple statement tables in XLSX':
+      'В книге несколько таблиц операций. Загрузите отдельную выписку по одному счёту.',
+    'no statement table found in XLSX': 'В книге Excel не найдена таблица операций с датой и суммой.',
     'parse error': 'Нарушена структура CSV. Проверьте формат файла.',
-    'duplicate CSV header': 'В CSV повторяются названия столбцов.',
+    'duplicate CSV header': 'В файле повторяются названия столбцов.',
     'CSV needs column headers and data rows': 'Нужны заголовки и строки данных.',
-    'expected a CSV text file': 'Выберите текстовый файл CSV.',
+    'expected a CSV text file': 'Выберите CSV или книгу Excel в формате .xlsx.',
   }
   for (const [code, label] of Object.entries(errors)) if (msg.includes(code)) return label
   return msg
@@ -135,7 +142,7 @@ export default function DataPage({
       <section className="card min-w-0 p-5">
         <h2 className="flex items-center gap-2 font-bold">
           <FileUp size={18} />
-          {t('Импорт операций из CSV')}
+          {t('Импорт выписки')}
         </h2>
         <p className="mt-2 text-sm text-slate-600">
           {t(
@@ -143,7 +150,7 @@ export default function DataPage({
           )}
         </p>
         <p className="mt-1 text-xs text-slate-500">
-          {t('UTF-8 или Windows-1251, до 10 МБ. Предпросмотр ничего не меняет.')}
+          {t('Excel (.xlsx) или CSV до 10 МБ. Операции добавятся только после подтверждения.')}
         </p>
         {!active.length ? (
           <p className="mt-4">{t('Сначала создайте счёт')}</p>
@@ -152,7 +159,7 @@ export default function DataPage({
             <input
               disabled={busy}
               type="file"
-              accept=".csv,text/csv,text/plain"
+              accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0]
@@ -160,7 +167,7 @@ export default function DataPage({
                 if (file) void analyze(file)
               }}
             />
-            {t('Выбрать CSV')}
+            {t('Выбрать CSV или Excel')}
           </label>
         )}
         {busy && <p role="status">{t('Загрузка…')}</p>}

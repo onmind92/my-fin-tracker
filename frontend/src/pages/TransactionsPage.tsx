@@ -25,7 +25,7 @@ export function TransactionsPage({
     <div className="space-y-6">
       <div className="flex flex-wrap justify-end gap-2">
         <button onClick={onImport} className="flex items-center gap-2 rounded-xl bg-mint px-4 py-3 text-sm font-semibold text-forest">
-          <FileUp size={17} /> {t('Выписка CSV')}
+          <FileUp size={17} /> {t('Банковская выписка')}
         </button>
         <button
           onClick={onAddTransfer}

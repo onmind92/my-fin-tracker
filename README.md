@@ -16,7 +16,7 @@ The public demo opens in English on first use. Compare two detectors, reveal syn
 
 The full app supports RUB accounts, transfers, recurring entries, budgets, savings goals, private categories and manually valued assets. Switch between English and Russian at login or in the dashboard. Try quick entry with `coffee 350` or `такси 740 вчера`.
 
-On phones, open the top-left menu for **Assets**, **Categories** or **Bank statement CSV**. The Transactions screen also links to the importer. Choose a single-account RUB statement, check the automatic summary and confirm once. Choose a destination only if the tracker cannot match it. [Read about portfolio calculations, CSV formats and import rules](docs/api.md#assets-and-private-categories).
+On phones, open the top-left menu for **Assets**, **Categories** or **Bank statement**. The Transactions screen also links to the importer. Choose a single-account RUB statement in CSV or Excel (.xlsx) format, check the automatic summary and confirm once. Choose a destination only if the tracker cannot match it. [Read about portfolio calculations, statement formats and import rules](docs/api.md#assets-and-private-categories).
 
 Use Go 1.27.5, Node.js 24 with npm and a **disposable PostgreSQL 16 database**. The first command starts an isolated Compose project on the local machine. It needs Docker Compose and a free port 5432. If you already have a disposable server, skip that command and replace the example URL. The role needs permission to create schemas.
 

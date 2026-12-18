@@ -118,6 +118,12 @@ func StatementAccount(headers []string, rows [][]string) (string, error) {
 }
 
 func Read(data []byte) ([]string, [][]string, error) {
+	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+		return readWorkbook(data)
+	}
+	if bytes.HasPrefix(data, []byte{0xd0, 0xcf, 0x11, 0xe0}) {
+		return nil, nil, errors.New("save as an unprotected XLSX or CSV file")
+	}
 	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	if bytes.IndexByte(data, 0) >= 0 {
 		return nil, nil, errors.New("expected a CSV text file")
@@ -169,6 +175,10 @@ search:
 	if len(rows) < 2 || len(rows[0]) < 2 {
 		return nil, nil, errors.New("CSV needs column headers and data rows")
 	}
+	return validatedTable(rows)
+}
+
+func validatedTable(rows [][]string) ([]string, [][]string, error) {
 	headers := rows[0]
 	seen := map[string]bool{}
 	for i, h := range headers {

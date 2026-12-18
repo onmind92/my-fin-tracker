@@ -296,7 +296,7 @@ export function SessionWorkspace({
     accounts: [t('Счета'), t('Все ваши деньги в одном месте')],
     transactions: [t('Операции'), t('Операции и переводы между счетами')],
     budgets: [t('Бюджеты'), t('Месячные лимиты по категориям')],
-    data: [t('Импорт'), t('Импорт CSV и восстановление данных')],
+    data: [t('Импорт'), t('Импорт выписок и восстановление данных')],
     settings: [t('Настройки'), t('Аккаунт, часовой пояс и экспорт данных')],
   }
 
@@ -324,7 +324,7 @@ export function SessionWorkspace({
           onClick={() => setPage(key)}
           label={
             key === 'data' && mobile
-              ? t('Выписка CSV')
+              ? t('Банковская выписка')
               : key === 'settings' && !mobile
                 ? t('Ещё')
                 : key === 'anomalies'

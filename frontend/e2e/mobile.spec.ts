@@ -55,7 +55,7 @@ test('mobile navigation, private categories, valuations and statement review', a
   await expect(page.getByText('История · 2')).toBeVisible()
   await go('Обзор')
   await expect(page.getByText(/245,00/).first()).toBeVisible()
-  await go('Выписка CSV')
+  await go('Банковская выписка')
   const data = [
     'Дата операции;Статус;Сумма платежа;Валюта платежа;Категория;Описание',
     '03.04.2025 09:00;OK;-12,34;RUB;Учёба;Книга',
@@ -65,7 +65,7 @@ test('mobile navigation, private categories, valuations and statement review', a
     '03.04.2025 12:00;OK;-10;RUB;Неизвестно;Тетрадь',
   ].join('\n')
   await page
-    .getByLabel('Выбрать CSV')
+    .getByLabel('Выбрать CSV или Excel')
     .setInputFiles({ name: 'test.csv', mimeType: 'text/csv', buffer: Buffer.from(data) })
   await expect(page.getByText('Возможные дубли · 1')).toBeVisible()
   await expect(page.getByText('Возможные переводы · 1')).toBeVisible()

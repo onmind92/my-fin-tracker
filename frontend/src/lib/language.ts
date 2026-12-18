@@ -54,11 +54,11 @@ const english = {
   'Выберите счёт': 'Select an account',
   'Загрузите рублёвую выписку ВТБ, Т-Банка, Альфы или Сбера. Трекер сам найдёт операции и посчитает итог.':
     'Upload a RUB statement from VTB, T-Bank, Alfa or Sber. The tracker finds transactions and calculates totals automatically.',
-  'UTF-8 или Windows-1251, до 10 МБ. Предпросмотр ничего не меняет.':
-    'UTF-8 or Windows-1251, up to 10 MB. Preview saves nothing.',
+  'Excel (.xlsx) или CSV до 10 МБ. Операции добавятся только после подтверждения.':
+    'Excel (.xlsx) or CSV up to 10 MB. Only confirmation saves transactions.',
   Меню: 'Menu',
   Закрыть: 'Close',
-  'Выписка CSV': 'Bank statement CSV',
+  'Банковская выписка': 'Bank statement',
   Отмена: 'Cancel',
   Категории: 'Categories',
   'Новая категория': 'New category',
@@ -99,7 +99,7 @@ const english = {
   'Резервная копия JSON': 'JSON backup',
   'Операции в CSV': 'Transactions CSV',
   'Импорт и восстановление': 'Import / Restore',
-  'Импорт операций из CSV': 'CSV transactions',
+  'Импорт выписки': 'Import a statement',
   'Восстановление из JSON': 'Restore JSON backup',
   Архив: 'Archive',
   Ошибка: 'Invalid',
@@ -145,7 +145,7 @@ const english = {
   Бюджеты: 'Budgets',
   'Месячные лимиты по категориям': 'Monthly limits by category',
   Импорт: 'Import',
-  'Импорт CSV и восстановление данных': 'CSV import and backup recovery',
+  'Импорт выписок и восстановление данных': 'Statement import and backup recovery',
   Настройки: 'Settings',
   'Аккаунт, часовой пояс и экспорт данных': 'Profile, time zone and data export',
   Финансы: 'Finances',
@@ -397,7 +397,7 @@ const english = {
   'Резервная копия импортирована': 'Backup imported',
   'Предпросмотр не меняет данные. Поддерживаются запятая, точка с запятой и UTF-8 с BOM.':
     'Preview leaves your data intact. Comma and semicolon separators and UTF-8 BOM are supported.',
-  'Выбрать CSV': 'Choose CSV',
+  'Выбрать CSV или Excel': 'Choose CSV or Excel',
   'При импорте записи получат новые идентификаторы. Существующие данные сохранятся.':
     'Imported records receive new IDs. Existing records stay in place.',
   'Выбрать копию JSON': 'Choose JSON backup',

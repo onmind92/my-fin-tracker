@@ -129,13 +129,15 @@ Category writes accept `name`, `icon` and `type` (income or expense) and return 
 
 ## Files and retries
 
-### Automatic CSV import
+### Automatic CSV and Excel import
 
-1. POST raw bytes to `/import/csv/preview?automatic=1`. The response contains a token and a source account hint. The web app uses the only active account or a unique name match. Otherwise, choose the destination account. A recognized account column with several distinct accounts requires separate exports.
+1. POST raw CSV or XLSX bytes (maximum 10 MiB) to `/import/csv/preview?automatic=1`. The response contains a token and a source account hint. The web app uses the only active account or a unique name match. Otherwise, choose the destination account. A recognized account column with several distinct accounts requires separate exports.
 2. POST `{"token":"…","account_id":"…"}` to `/import/csv/preview`. The server detects the columns, analyzes the complete file and returns a replacement token with a summary. Changing the account repeats this step. No ledger entries are written yet.
 3. Check income, expenses, balance change and skipped counts. POST only `{"token":"…"}` to `/import/csv/confirm` to save the batch. A retry returns the original count. If another import added a duplicate after analysis, the entire batch rolls back with HTTP 409. Upload again for fresh totals.
 
 Possible duplicates, transfers, uncertain directions, malformed rows, unconfirmed payments and non-RUB postings are excluded. Record internal transfers separately. Recognized transactions with unmatched categories are included without a category. With a single amount column and no direction, a valid negative posting elsewhere in the statement can establish the sign convention for unsigned positive entries. A transfer or rejected row alone cannot establish it. Check totals carefully, especially when currency or status fields are absent. An exact match on account, timestamp, direction, amount and description may also skip a legitimate repeated purchase.
+
+Excelize reads unformatted cell values locally, including numeric dates in the 1900 and 1904 systems. The server scans the first 100 rows of visible worksheets for a date and amount or debit/credit headings. Use one transaction table per workbook. Multiple matching worksheets or repeated table headers are rejected. Formula values must be saved in the file. The importer does not calculate formulas. Limits include 48 MiB expanded content, 32 sheets, 50,000 rows per scanned sheet, 256 columns and one million table cells. CSV and XLSX share the same categorization, duplicate checks and confirmation receipts.
 
 ### Compatibility API and JSON restore
 
@@ -146,7 +148,7 @@ Possible duplicates, transfers, uncertain directions, malformed rows, unconfirme
 
 In manual API mode, unresolved categories, suspected transfers and ambiguous positive bank amounts require review. Exact duplicates in the ledger or earlier rows of the file match on account, timestamp, direction, amount and description. Invalid rows cannot be selected. To correct a valid row, repeat step 2 with the full map of zero-based corrections, for example `"corrections":{"2":{"type":"expense","category_id":""}}`. The API validates category access and direction, rechecks duplicates and stores the revised preview. Clearing a category imports the row uncategorized. Record internal transfers separately to avoid inflating income and expenses.
 
-Tests use invented layouts for VTB, T-Bank, Alfa and Sber. Bank exports vary. These fixtures provide regression coverage for common columns without certifying any bank's current format. Compare totals with the statement before committing. PDF and XLSX require conversion to CSV first. Use a trusted connection. Plain HTTP leaves the upload and session exposed to interception.
+Tests use invented layouts for VTB, T-Bank, Alfa and Sber. Bank exports vary. These fixtures provide regression coverage for common columns without certifying any bank's current format. Compare totals with the statement before committing. PDF, legacy XLS and password-protected workbooks require conversion to CSV or unprotected XLSX first. Use a trusted connection. Plain HTTP leaves the upload and session exposed to interception.
 
 Preview data lives in one API process. Route confirmation to that process and start a fresh preview after expiry or restart. Treat exports as private files.
 

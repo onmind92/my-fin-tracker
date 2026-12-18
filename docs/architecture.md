@@ -105,13 +105,13 @@ sequenceDiagram
     participant UI as Browser
     participant API as Go API
     participant DB as PostgreSQL
-    UI->>API: Upload CSV
-    API-->>UI: Headers, sample and token
-    UI->>API: Submit token and mapping
+    UI->>API: Upload CSV or XLSX
+    API-->>UI: Account hint and token
+    UI->>API: Submit token and destination account
     API->>DB: Check references and possible duplicates
-    API-->>UI: Classified rows and replacement token
-    UI->>API: Confirm token, mapping and row indexes
-    API->>DB: Check receipt and commit selected rows atomically
+    API-->>UI: Summary and replacement token
+    UI->>API: Confirm token
+    API->>DB: Check receipt, recheck duplicates and commit batch atomically
     alt First successful selection
         DB-->>API: New receipt and imported count
     else Same selection retried
@@ -122,7 +122,7 @@ sequenceDiagram
     API-->>UI: Count or error
 ```
 
-A preview expires after 15 minutes or process restart. Receipts persist per owner and upload. The duplicate heuristic cannot guarantee that two similar purchases are the same event. A separate upload allows an intentional repeat.
+A preview expires after 15 minutes or process restart. Receipts persist per owner and upload. The duplicate heuristic cannot guarantee that two similar purchases are the same event. Only the manual compatibility API allows an intentional repeat from a separate upload.
 
 JSON restore validates source ownership, canonical identifiers, links and category types during preview and again inside the transaction. It remaps private IDs to the destination user. Shared categories must match the installed catalog by ID, name and type. A unique owner and archive pair guards against replay. Database disaster recovery uses separate [backup procedures](operations.md).
 
