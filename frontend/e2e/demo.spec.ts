@@ -57,7 +57,10 @@ test('the demo reconciles six closed months and ignores an older range response'
   expect(data.active_goals[0].progress_percent).toBe(60)
   expect(data.budget_preview[0].usage_percent).toBe(20)
   await expect(page.getByText('Study fund')).toBeVisible()
-  await expect(page.getByText(/93\s000,00/)).toBeVisible()
+  await expect(page.getByText('Общий капитал', { exact: true }).locator('..').locator('..')).toContainText(
+    /93\s000,00/,
+  )
+  await expect(page.locator('output[aria-label="Общий капитал"]')).toContainText(/93\s000,00/)
   await expect(page.locator('.recharts-surface').first()).toBeVisible()
 
   if (test.info().config.metadata.captureDemo) {

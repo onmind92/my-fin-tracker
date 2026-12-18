@@ -12,6 +12,7 @@ import (
 )
 
 type RestoreResult struct {
+	Assets       int `json:"assets"`
 	Accounts     int `json:"accounts"`
 	Transactions int `json:"transactions"`
 	Transfers    int `json:"transfers"`
@@ -56,6 +57,18 @@ func (s *Store) RestoreArchive(ctx context.Context, userID, archiveID string, da
 			return result, ErrConflict
 		}
 		return result, err
+	}
+	for _, asset := range data.Assets {
+		id := uuid.NewString()
+		if _, err = tx.Exec(ctx, `INSERT INTO assets(id,user_id,name) VALUES($1,$2,$3)`, id, userID, asset.Name); err != nil {
+			return result, err
+		}
+		for _, v := range asset.History {
+			if err = insertValuation(ctx, tx, id, v); err != nil {
+				return result, err
+			}
+		}
+		result.Assets++
 	}
 	categoryMap := map[string]string{}
 	for _, item := range data.Categories {

@@ -12,6 +12,9 @@ import (
 func (s *Store) Export(ctx context.Context, user domain.User, now time.Time) (exportdata.Archive, error) {
 	data := exportdata.Data{User: user}
 	var err error
+	if data.Assets, err = s.ListAssets(ctx, user.ID); err != nil {
+		return exportdata.Archive{}, err
+	}
 	if data.Accounts, err = s.ListAccounts(ctx, user.ID, false); err != nil {
 		return exportdata.Archive{}, err
 	}

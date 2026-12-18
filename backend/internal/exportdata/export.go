@@ -10,6 +10,7 @@ import (
 )
 
 type Data struct {
+	Assets                []domain.Asset                `json:"assets"`
 	User                  domain.User                   `json:"user"`
 	Accounts              []domain.Account              `json:"accounts"`
 	Categories            []domain.Category             `json:"categories"`

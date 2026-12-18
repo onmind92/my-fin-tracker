@@ -7,7 +7,7 @@ import type {
   Category,
   Dashboard,
   Goal,
-  NetWorthPoint,
+  WorthHistory,
   RecurringTransaction,
   Transaction,
   TransactionTemplate,
@@ -23,7 +23,7 @@ export function useLedger(user: User) {
   const [categories, setCategories] = useState<Category[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
-  const [netWorthHistory, setNetWorthHistory] = useState<NetWorthPoint[]>([])
+  const [netWorthHistory, setNetWorthHistory] = useState<WorthHistory>({ points: [], parts: [] })
   const [templates, setTemplates] = useState<TransactionTemplate[]>([])
   const [recurring, setRecurring] = useState<RecurringTransaction[]>([])
   const [transfers, setTransfers] = useState<Transfer[]>([])
@@ -54,7 +54,7 @@ export function useLedger(user: User) {
       api.categories(),
       api.transactions('?limit=100'),
       api.goals(),
-      api.netWorth(chartRange),
+      api.dailyWorth(chartRange),
       api.templates(),
       api.recurring(),
       api.transfers(),

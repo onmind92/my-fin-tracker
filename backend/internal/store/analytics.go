@@ -9,18 +9,18 @@ import (
 )
 
 func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnly bool) ([]calculation.LedgerAccount, []calculation.LedgerTransaction, error) {
-	accountQuery := `SELECT id,opening_balance_minor,created_at FROM accounts WHERE user_id=$1`
+	accountQuery := `SELECT id,opening_balance_minor,created_at,name FROM accounts WHERE user_id=$1`
 	if activeAccountsOnly {
 		accountQuery += ` AND is_active=true`
 	}
-	rows, err := s.db.Query(ctx, accountQuery, userID)
+	rows, err := s.db.Query(ctx, accountQuery+" ORDER BY name,id", userID)
 	if err != nil {
 		return nil, nil, err
 	}
 	accounts := make([]calculation.LedgerAccount, 0)
 	for rows.Next() {
 		var item calculation.LedgerAccount
-		if err := rows.Scan(&item.ID, &item.OpeningBalanceMinor, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &item.OpeningBalanceMinor, &item.CreatedAt, &item.Name); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}
@@ -68,7 +68,40 @@ func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnl
 		}
 		transactions = append(transactions, calculation.LedgerTransaction{AccountID: fromID, Type: "transfer_out", AmountMinor: amount, OccurredAt: occurred}, calculation.LedgerTransaction{AccountID: toID, Type: "transfer_in", AmountMinor: amount, OccurredAt: occurred})
 	}
-	return accounts, transactions, transferRows.Err()
+	if err = transferRows.Err(); err != nil {
+		return nil, nil, err
+	}
+	transferRows.Close()
+	if activeAccountsOnly {
+		assets, err := s.ListAssets(ctx, userID)
+		if err != nil {
+			return nil, nil, err
+		}
+		// Revaluations move net worth without creating income, spending or cash transfers.
+		for _, a := range assets {
+			var previous int64
+			accounts = append(accounts, calculation.LedgerAccount{ID: a.ID, Name: a.Name, CreatedAt: a.History[0].RecordedAt, IsAsset: true, Valuations: a.History})
+			for _, v := range a.History {
+				var current int64
+				if v.Included {
+					current = v.Value
+				}
+				if current != previous {
+					transactions = append(transactions, calculation.LedgerTransaction{AccountID: a.ID, Type: "valuation", AmountMinor: current - previous, OccurredAt: v.RecordedAt})
+				}
+				previous = current
+			}
+		}
+	}
+	return accounts, transactions, nil
+}
+
+func (s *Store) DailyWorth(ctx context.Context, userID, rangeName string, now time.Time) (calculation.WorthHistory, error) {
+	accounts, transactions, err := s.loadLedger(ctx, userID, true)
+	if err != nil {
+		return calculation.WorthHistory{}, err
+	}
+	return calculation.DailyWorth(accounts, transactions, rangeName, now), nil
 }
 
 func (s *Store) NetWorthHistory(ctx context.Context, userID, rangeName string, now time.Time) ([]domain.NetWorthPoint, error) {
@@ -145,6 +178,9 @@ func forecastFromLedger(accounts []calculation.LedgerAccount, transactions []cal
 	currentMonth := monthStart(now)
 	earliest := currentMonth
 	for _, account := range accounts {
+		if account.IsAsset {
+			continue
+		}
 		candidate := monthStart(account.CreatedAt.In(now.Location()))
 		if account.CreatedAt.After(candidate) {
 			candidate = candidate.AddDate(0, 1, 0)

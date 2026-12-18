@@ -4,7 +4,7 @@ For a temporary, populated instance use the [synthetic demo](../README.md). The 
 
 ## Run a persistent development instance
 
-Use PostgreSQL 16, Node 24, npm and Go. The module declares Go 1.25.0 and requests toolchain 1.27.5. CI uses Go 1.27.5 and Node 24.24.0. Stop the demo Compose project first if it occupies port 5432.
+Use PostgreSQL 16, Node 24, npm and Go. The module declares Go 1.26.0 and requests toolchain 1.27.5. CI uses Go 1.27.5 and Node 24.24.0. Stop the demo Compose project first if it occupies port 5432.
 
 From the repository root in Bash, prepare the database and dependencies.
 
@@ -70,7 +70,7 @@ For PowerShell use `$env:TEST_DATABASE_URL` and `$env:REQUIRE_POSTGRES = '1'`. Q
 
 The ordinary integration suite can skip locally without a URL. CI and `REQUIRE_POSTGRES=1` make that a failure. The demo browser test always requires a URL. CI verifies named test passes, checks migration rollback and reapplication on the disposable service and reports unit and integration coverage separately. The two percentages use different denominators.
 
-Browser checks exercise login, ledger navigation, CSV mapping, JSON preview, cross-tab logout, delayed responses and the seeded dashboard. They use synthetic inputs. Some responses are intercepted for timing and failure cases. Tests inspect the PWA files and block service workers during navigation. Verify offline behavior separately.
+Browser checks exercise login, ledger navigation, automatic CSV and XLSX import, JSON preview, cross-tab logout, delayed responses and the seeded dashboard. They use synthetic inputs. Some responses are intercepted for timing and failure cases. Tests inspect the PWA files and block service workers during navigation. Verify offline behavior separately.
 
 The Workbox-specific glob override updates a build dependency outside the upstream range. Revisit it on each Workbox upgrade, remove it when the default resolver selects a patched version and verify precaching. Repeat the Go call-path scan and npm advisory checks after dependency changes.
 
@@ -83,6 +83,8 @@ The Workbox-specific glob override updates a build dependency outside the upstre
 5. The worker removes expired sessions. Login and logout signal other tabs through a random change marker in local storage. With storage disabled, rendered content can remain until a tab contacts the API. Edits do not sync in real time. File previews require the same API process until confirmation. See [API limits](api.md).
 
 ## Backup and recovery
+
+Migration `000011_assets` adds assets and valuation history. Back up PostgreSQL before upgrading. For an application rollback, leave these additive tables intact. Running the down migration deletes the asset history.
 
 Application export is a user-level archive. Use PostgreSQL tools for full database recovery. Set `DATABASE_URL` and `BACKUP_FILE` in a trusted environment, then run `make db-backup`. It uses `pg_dump` in custom format. Keep backups private and outside version control.
 

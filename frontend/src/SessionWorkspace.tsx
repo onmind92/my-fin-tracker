@@ -1,7 +1,10 @@
 import { LanguageSwitch } from './components/LanguageSwitch'
 import { t } from './lib/language'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
+  Menu,
+  Tags,
+  TrendingUp,
   BarChart3,
   CalendarClock,
   Flag,
@@ -51,7 +54,11 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const BudgetsPage = lazy(() => import('./pages/BudgetsPage'))
 const DataPage = lazy(() => import('./pages/DataPage'))
 const AnomaliesPage = lazy(() => import('./pages/AnomaliesPage'))
+const AssetsPage = lazy(() => import('./pages/AssetsPage'))
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'))
 type Page =
+  | 'assets'
+  | 'categories'
   | 'anomalies'
   | 'dashboard'
   | 'goals'
@@ -74,7 +81,15 @@ export function SessionWorkspace({
   endSession: () => void
 }) {
   const [user, setUser] = useState(initialUser)
-  const [page, setPage] = useState<Page>('dashboard')
+  const [page, changePage] = useState<Page>('dashboard')
+  const drawer = useRef<HTMLDialogElement>(null)
+  const main = useRef<HTMLElement>(null)
+  function setPage(next: Page) {
+    drawer.current?.close()
+    changePage(next)
+    main.current?.scrollTo(0, 0)
+    window.scrollTo(0, 0)
+  }
   const {
     dashboard,
     accounts,
@@ -111,6 +126,7 @@ export function SessionWorkspace({
   }
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (drawer.current?.open || document.querySelector('[role="dialog"]')) return
       const target = event.target as HTMLElement | null
       if (
         target &&
@@ -270,6 +286,8 @@ export function SessionWorkspace({
   }
 
   const titles: Record<Page, [string, string]> = {
+    assets: [t('Активы'), t('Стоимость и доходность портфеля')],
+    categories: [t('Категории'), t('Доходы и расходы')],
     anomalies: [t('Анализ расходов'), t('Проверяйте необычные покупки и отмечайте ожидаемые расходы')],
     dashboard: [t('Обзор'), t('Ваши финансы сегодня')],
     goals: [t('Цели'), t('Двигайтесь к важному в понятном темпе')],
@@ -278,14 +296,77 @@ export function SessionWorkspace({
     accounts: [t('Счета'), t('Все ваши деньги в одном месте')],
     transactions: [t('Операции'), t('Операции и переводы между счетами')],
     budgets: [t('Бюджеты'), t('Месячные лимиты по категориям')],
-    data: [t('Импорт'), t('Импорт CSV и восстановление данных')],
+    data: [t('Импорт'), t('Импорт выписок и восстановление данных')],
     settings: [t('Настройки'), t('Аккаунт, часовой пояс и экспорт данных')],
   }
 
+  const links = [
+    ['dashboard', LayoutDashboard],
+    ['transactions', List],
+    ['accounts', WalletCards],
+    ['assets', TrendingUp],
+    ['goals', Flag],
+    ['budgets', PiggyBank],
+    ['recurring', CalendarClock],
+    ['categories', Tags],
+    ['analytics', BarChart3],
+    ['anomalies', ScanSearch],
+    ['data', Upload],
+    ['settings', Settings],
+  ] as const
+  const navigation = (mobile: boolean) => (
+    <nav className="flex flex-col gap-1">
+      {links.map(([key, Icon]) => (
+        <NavButton
+          key={key}
+          active={page === key}
+          icon={<Icon size={19} />}
+          onClick={() => setPage(key)}
+          label={
+            key === 'data' && mobile
+              ? t('Банковская выписка')
+              : key === 'settings' && !mobile
+                ? t('Ещё')
+                : key === 'anomalies'
+                  ? t('Отклонения')
+                  : titles[key][0]
+          }
+        />
+      ))}
+    </nav>
+  )
+
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="safe-bottom fixed bottom-0 z-40 flex w-full border-t border-slate-200 bg-white px-2 py-2 lg:sticky lg:top-0 lg:h-screen lg:flex-col lg:overflow-y-auto lg:border-r lg:border-t-0 lg:px-5 lg:py-7">
-        <div className="mb-9 hidden items-center gap-3 px-2 lg:flex">
+    <div
+      className={`workspace lg:grid lg:grid-cols-[240px_minmax(0,1fr)] ${transactionOpen || accountOpen || goalOpen || recurringOpen || transferOpen ? 'modal-open' : ''}`}
+    >
+      <dialog
+        className="drawer"
+        aria-label={t('Меню')}
+        ref={drawer}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) drawer.current?.close()
+        }}
+      >
+        <div className="min-h-full p-4">
+          <div className="mb-4 flex items-center justify-between pl-3 font-bold text-forest">
+            <span className="flex items-center gap-3">
+              <Landmark size={22} />
+              {t('Финансы')}
+            </span>
+            <button
+              aria-label={t('Закрыть')}
+              className="rounded-xl p-3"
+              onClick={() => drawer.current?.close()}
+            >
+              <X size={20} />
+            </button>
+          </div>
+          {navigation(true)}
+        </div>
+      </dialog>
+      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r bg-white px-4 py-5 lg:flex">
+        <div className="mb-5 flex items-center gap-3 px-2">
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-forest text-white">
             <Landmark size={20} />
           </div>
@@ -294,68 +375,7 @@ export function SessionWorkspace({
             <p className="text-[11px] text-slate-400">{t('личный трекер')}</p>
           </div>
         </div>
-        <nav className="flex w-full justify-start gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-          <NavButton
-            active={page === 'dashboard'}
-            onClick={() => setPage('dashboard')}
-            icon={<LayoutDashboard size={19} />}
-            label={t('Обзор')}
-          />
-          <NavButton
-            active={page === 'goals'}
-            onClick={() => setPage('goals')}
-            icon={<Flag size={19} />}
-            label={t('Цели')}
-          />
-          <NavButton
-            active={page === 'analytics'}
-            onClick={() => setPage('analytics')}
-            icon={<BarChart3 size={19} />}
-            label={t('Аналитика')}
-          />
-          <NavButton
-            active={page === 'anomalies'}
-            onClick={() => setPage('anomalies')}
-            icon={<ScanSearch size={19} />}
-            label={t('Отклонения')}
-          />
-          <NavButton
-            active={page === 'recurring'}
-            onClick={() => setPage('recurring')}
-            icon={<CalendarClock size={19} />}
-            label={t('Регулярные')}
-          />
-          <NavButton
-            active={page === 'accounts'}
-            onClick={() => setPage('accounts')}
-            icon={<WalletCards size={19} />}
-            label={t('Счета')}
-          />
-          <NavButton
-            active={page === 'transactions'}
-            onClick={() => setPage('transactions')}
-            icon={<List size={19} />}
-            label={t('Операции')}
-          />
-          <NavButton
-            active={page === 'budgets'}
-            onClick={() => setPage('budgets')}
-            icon={<PiggyBank size={19} />}
-            label={t('Бюджеты')}
-          />
-          <NavButton
-            active={page === 'data'}
-            onClick={() => setPage('data')}
-            icon={<Upload size={19} />}
-            label={t('Импорт')}
-          />
-          <NavButton
-            active={page === 'settings'}
-            onClick={() => setPage('settings')}
-            icon={<Settings size={19} />}
-            label={t('Ещё')}
-          />
-        </nav>
+        {navigation(false)}
         <div className="mt-auto hidden rounded-2xl bg-mint p-4 lg:block">
           <p className="text-xs font-semibold text-emerald-900">{t('Быстрый ввод')}</p>
           <p className="mt-1 text-xs leading-relaxed text-emerald-800/70">
@@ -364,19 +384,30 @@ export function SessionWorkspace({
           </p>
         </div>
       </aside>
-      <main className="min-w-0 px-4 pb-28 pt-6 sm:px-7 lg:px-10 lg:pb-12 lg:pt-9 xl:px-14">
+      <main ref={main} className="min-w-0 px-4 sm:px-7 lg:px-10 lg:pb-12 lg:pt-9 xl:px-14">
         <div className="mx-auto max-w-6xl">
-          <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+          <header className="app-header flex items-center gap-2 lg:mb-7 lg:gap-4">
+            <button
+              className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-forest hover:bg-mint lg:hidden"
+              aria-label={t('Меню')}
+              onClick={() => drawer.current?.showModal()}
+            >
+              <Menu size={23} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="hidden lg:block text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
                 {t('Личные финансы')}
               </p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{titles[page][0]}</h1>
-              <p className="mt-1 text-sm text-slate-500">{titles[page][1]}</p>
+              <h1 className="text-lg font-bold leading-tight tracking-tight lg:mt-1 lg:text-3xl">
+                {titles[page][0]}
+              </h1>
+              <p className="mt-1 hidden text-sm text-slate-500 lg:block">{titles[page][1]}</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1 sm:gap-3">
               <LanguageSwitch />
-              {!['analytics', 'anomalies', 'settings', 'budgets', 'data'].includes(page) && (
+              {!['analytics', 'anomalies', 'settings', 'budgets', 'data', 'assets', 'categories'].includes(
+                page,
+              ) && (
                 <button
                   onClick={() =>
                     page === 'accounts'
@@ -387,10 +418,10 @@ export function SessionWorkspace({
                           ? createRecurring()
                           : openQuick('expense')
                   }
-                  className="flex shrink-0 items-center gap-2 rounded-xl bg-forest px-3.5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 sm:px-4"
+                  className="flex shrink-0 items-center gap-2 rounded-xl bg-forest px-3 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 sm:px-4"
                 >
                   <Plus size={18} />
-                  <span className="hidden sm:inline">
+                  <span className="sr-only sm:not-sr-only">
                     {page === 'accounts'
                       ? t('Новый счёт')
                       : page === 'goals'
@@ -430,6 +461,10 @@ export function SessionWorkspace({
                   onAddAccount={() => setAccountOpen(true)}
                   onOpenAnalytics={() => setPage('analytics')}
                 />
+              ) : page === 'assets' ? (
+                <AssetsPage onChanged={load} />
+              ) : page === 'categories' ? (
+                <CategoriesPage categories={categories} onChanged={load} />
               ) : page === 'goals' ? (
                 <GoalsPage goals={goals} onCreate={createGoal} onEdit={editGoal} onArchive={archiveGoal} />
               ) : page === 'analytics' ? (
@@ -468,6 +503,7 @@ export function SessionWorkspace({
                   transfers={transfers}
                   onDelete={removeTransaction}
                   onEdit={editTransaction}
+                  onImport={() => setPage('data')}
                   onAddTransfer={() => setTransferOpen(true)}
                   onDeleteTransfer={removeTransfer}
                 />
@@ -524,15 +560,6 @@ export function SessionWorkspace({
       {transferOpen && (
         <TransferModal accounts={accounts} onClose={() => setTransferOpen(false)} onSubmit={saveTransfer} />
       )}
-      {!transactionOpen && page !== 'anomalies' && (
-        <button
-          onClick={() => openQuick('expense')}
-          className="safe-fab fixed right-5 z-30 grid h-14 w-14 place-items-center rounded-full bg-forest text-white shadow-xl lg:hidden"
-          aria-label={t('Добавить операцию')}
-        >
-          <Plus size={24} />
-        </button>
-      )}
       {toast && (
         <div className="fixed bottom-24 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-xl bg-ink px-4 py-3 text-sm font-medium text-white shadow-xl lg:bottom-6">
           {toast}
@@ -559,7 +586,8 @@ function NavButton({
   return (
     <button
       onClick={onClick}
-      className={`flex min-w-[58px] flex-1 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[10px] font-medium transition lg:min-w-0 lg:flex-none lg:flex-row lg:gap-3 lg:px-3 lg:py-3 lg:text-sm ${active ? 'bg-mint text-forest' : 'text-slate-500 hover:bg-slate-50 hover:text-ink'}`}
+      aria-current={active ? 'page' : undefined}
+      className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${active ? 'bg-mint text-forest' : 'text-slate-500 hover:bg-slate-50 hover:text-ink'}`}
     >
       {icon}
       <span>{label}</span>

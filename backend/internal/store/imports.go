@@ -22,36 +22,27 @@ type ImportTransaction struct {
 	OccurredAt  time.Time
 }
 
-func (s *Store) ResolveImportCategory(ctx context.Context, userID, name, kind string) (*string, error) {
-	if name == "" {
-		return nil, nil
-	}
-	var id string
-	err := s.db.QueryRow(ctx, `SELECT id FROM categories WHERE lower(name)=lower($1) AND type=$2 AND (user_id IS NULL OR user_id=$3) ORDER BY user_id NULLS LAST LIMIT 1`, name, kind, userID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ValidationError{"category not found: " + name}
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &id, nil
-}
 func (s *Store) IsPossibleDuplicate(ctx context.Context, userID string, in ImportTransaction) (bool, error) {
+	return possibleDuplicate(ctx, s.db, userID, in)
+}
+func possibleDuplicate(ctx context.Context, db interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, userID string, in ImportTransaction) (bool, error) {
 	var exists bool
 	description := ""
 	if in.Description != nil {
 		description = *in.Description
 	}
-	err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM transactions WHERE user_id=$1 AND account_id=$2 AND occurred_at=$3 AND amount_minor=$4 AND type=$5 AND COALESCE(description,'')=$6)`, userID, in.AccountID, in.OccurredAt, in.AmountMinor, in.Type, description).Scan(&exists)
+	err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM transactions WHERE user_id=$1 AND account_id=$2 AND occurred_at=$3 AND amount_minor=$4 AND type=$5 AND COALESCE(description,'')=$6)`, userID, in.AccountID, in.OccurredAt, in.AmountMinor, in.Type, description).Scan(&exists)
 	return exists, err
 }
 func (s *Store) ImportTransactions(ctx context.Context, userID string, items []ImportTransaction) (int, error) {
-	return s.ConfirmCSV(ctx, userID, "", "", items)
+	return s.ConfirmCSV(ctx, userID, "", "", items, false)
 }
 
 // A unique receipt and the selected rows commit or roll back together.
 // An identical retry observes the first commit even after a lost response.
-func (s *Store) ConfirmCSV(ctx context.Context, userID, uploadID, timezone string, items []ImportTransaction) (int, error) {
+func (s *Store) ConfirmCSV(ctx context.Context, userID, uploadID, timezone string, items []ImportTransaction, automatic bool) (int, error) {
 	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return 0, err
@@ -90,7 +81,22 @@ func (s *Store) ConfirmCSV(ctx context.Context, userID, uploadID, timezone strin
 			return 0, ValidationError{"timezone changed, repeat preview"}
 		}
 	}
+	// Serialize automatic imports for this account, then check against the latest committed ledger.
+	if automatic && len(items) > 0 {
+		if _, err = tx.Exec(ctx, `SELECT id FROM accounts WHERE id=$1 AND user_id=$2 FOR UPDATE`, items[0].AccountID, userID); err != nil {
+			return 0, err
+		}
+	}
 	for _, item := range items {
+		if automatic {
+			duplicate, err := possibleDuplicate(ctx, tx, userID, item)
+			if err != nil {
+				return 0, err
+			}
+			if duplicate {
+				return 0, ErrConflict
+			}
+		}
 		var active bool
 		if err = tx.QueryRow(ctx, `SELECT is_active FROM accounts WHERE id=$1 AND user_id=$2 FOR SHARE`, item.AccountID, userID).Scan(&active); errors.Is(err, pgx.ErrNoRows) {
 			return 0, ValidationError{"import account is not owned by user"}

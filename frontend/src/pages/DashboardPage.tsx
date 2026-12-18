@@ -1,7 +1,7 @@
 import { t, locale } from '../lib/language'
 import { lazy } from 'react'
 import { ArrowDownLeft, ArrowUpRight, CreditCard, Flag, Landmark, RefreshCw, TrendingUp } from 'lucide-react'
-import type { Account, Dashboard, NetWorthPoint } from '../api/types'
+import type { Account, Dashboard, WorthHistory } from '../api/types'
 import { GoalCard } from '../components/GoalCard'
 import { TransactionList } from '../components/TransactionList'
 import { Empty } from '../components/Empty'
@@ -20,7 +20,7 @@ export function DashboardPage({
   onOpenAnalytics,
 }: {
   data: Dashboard | null
-  history: NetWorthPoint[]
+  history: WorthHistory
   range: string
   onRangeChange: (range: string) => void
   onAddAccount: () => void
@@ -36,7 +36,7 @@ export function DashboardPage({
           className="bg-forest text-white"
           label={t('Общий капитал')}
           value={money(data.net_worth_minor)}
-          subtitle={changeText}
+          subtitle={data.included_assets_minor ? changeText + ' · ' + t('Активы') + ' ' + money(data.included_assets_minor) : changeText}
           icon={<Landmark size={19} />}
         />
         <Metric
@@ -58,7 +58,7 @@ export function DashboardPage({
           icon={<RefreshCw size={18} />}
         />
       </section>
-      <NetWorthChart data={history} range={range} onRangeChange={onRangeChange} />
+      <NetWorthChart key={range} data={history.points} parts={history.parts} range={range} onRangeChange={onRangeChange} />
       {data.budget_preview.length > 0 && (
         <section className="card p-5">
           <h2 className="font-bold">{t('Бюджеты')}</h2>
@@ -132,7 +132,7 @@ export function DashboardPage({
         </section>
       </div>
       <div className="grid gap-6 xl:grid-cols-[0.9fr_1.5fr]">
-        <section className="card p-5">
+        <section className="card p-5" aria-label={t('Счета')}>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-bold">{t('Счета')}</h2>
             <span className="text-xs text-slate-400">{data.accounts.length} {t('активных')}</span>

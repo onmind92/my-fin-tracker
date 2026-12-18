@@ -8,10 +8,51 @@
   button, input, select, textarea { font: inherit; }
 }
 
-.safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
-.safe-fab { bottom: calc(5rem + env(safe-area-inset-bottom)); }
+html, body, #root, button, a, label, input, select, textarea { touch-action: manipulation; }
+body:has(.modal-open), body:has(dialog[open]) { overflow: hidden; }
+.drawer {
+  margin: 0;
+  width: min(86vw, 320px);
+  height: 100dvh;
+  max-height: none;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  color: inherit;
+  overscroll-behavior: contain;
+}
+.drawer::backdrop { background: rgb(10 32 28 / 40%); }
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open] { animation: slide-in 180ms ease-out; }
+  @keyframes slide-in { from { transform: translateX(-100%); } }
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.text-4xl),
+  select.field, select, textarea.field, textarea { font-size: 16px; min-width: 0; }
+  input[type=date], input[type=datetime-local], input[type=time] { appearance: none; min-height: 48px; }
+  .workspace > .fixed > form {
+    max-height: 94dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 1023px) {
+  html:has(.workspace), body:has(.workspace) { overflow: hidden; overscroll-behavior: none; }
+  .workspace > main {
+    height: 100dvh;
+    overflow: hidden auto;
+    overscroll-behavior: none;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  .modal-open > main, .workspace:has(dialog[open]) > main { overflow: hidden; }
+  .app-header {
+    @apply sticky top-0 z-30 bg-canvas;
+    padding: calc(.75rem + env(safe-area-inset-top)) 0 .75rem;
+    margin-bottom: .5rem;
+  }
+}
 
 @layer components {
+  .primary { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50; }
   .card { @apply rounded-2xl border border-black/5 bg-white shadow-card; }
   .field { @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100; }
   .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500; }

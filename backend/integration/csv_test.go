@@ -78,4 +78,23 @@ func TestCSVConfirmation(t *testing.T) {
 	count(1)
 	send(t, h, owner, "POST", path, confirm(preview(), "[0]"), 201)
 	count(2)
+	auto := func() string {
+		upload := token(req("preview?automatic=1", "date,amount,category,description\n2024-01-03,-4,Unmapped,Book\n2024-01-03,-4,Unmapped,Book\n2024-01-02,12,,\n2024-01-03,-6,,Transfer\nbad,7,,\n", "text/csv"))
+		w := send(t, h, owner, "POST", "/import/csv/preview", fmt.Sprintf(`{"token":%q,"account_id":%q}`, upload, a.ID), 200)
+		for _, want := range []string{`"new":1`, `"expense_minor":400`, `"duplicates":2`, `"invalid":1`, `"transfers":1`, `"uncategorized":1`} {
+			if !strings.Contains(w.Body.String(), want) {
+				t.Fatalf("missing %s in %s", want, w.Body.String())
+			}
+		}
+		return token(w)
+	}
+	first, second := auto(), auto()
+	count(2)
+	send(t, h, owner, "POST", path, confirm(first, "[0]"), 422)
+	body = fmt.Sprintf(`{"token":%q}`, first)
+	send(t, h, other, "POST", path, body, 410)
+	send(t, h, owner, "POST", path, body, 201)
+	send(t, h, owner, "POST", path, body, 201)
+	send(t, h, owner, "POST", path, fmt.Sprintf(`{"token":%q}`, second), 409)
+	count(3)
 }
