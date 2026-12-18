@@ -1,5 +1,5 @@
 import { t, locale } from '../lib/language'
-import { ArrowRightLeft } from 'lucide-react'
+import { ArrowRightLeft, FileUp } from 'lucide-react'
 import type { Transaction, Transfer } from '../api/types'
 import { TransactionList } from '../components/TransactionList'
 import { money } from '../lib/format'
@@ -10,6 +10,7 @@ export function TransactionsPage({
   onDelete,
   onEdit,
   onAddTransfer,
+  onImport,
   onDeleteTransfer,
 }: {
   items: Transaction[]
@@ -17,11 +18,15 @@ export function TransactionsPage({
   onDelete: (id: string) => void
   onEdit: (item: Transaction) => void
   onAddTransfer: () => void
+  onImport: () => void
   onDeleteTransfer: (id: string) => void
 }) {
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <button onClick={onImport} className="flex items-center gap-2 rounded-xl bg-mint px-4 py-3 text-sm font-semibold text-forest">
+          <FileUp size={17} /> {t('Выписка CSV')}
+        </button>
         <button
           onClick={onAddTransfer}
           className="flex items-center gap-2 rounded-xl border border-emerald-700 px-4 py-3 text-sm font-semibold text-emerald-800"

@@ -8,6 +8,7 @@ import (
 )
 
 type LedgerAccount struct {
+	IsAsset             bool
 	ID                  string
 	OpeningBalanceMinor int64
 	CreatedAt           time.Time
@@ -36,7 +37,7 @@ func NetWorthAt(accounts []LedgerAccount, transactions []LedgerTransaction, at t
 		if _, ok := balances[transaction.AccountID]; !ok {
 			continue
 		}
-		if transaction.Type == "income" || transaction.Type == "transfer_in" {
+		if transaction.Type == "valuation" || transaction.Type == "income" || transaction.Type == "transfer_in" {
 			balances[transaction.AccountID] += transaction.AmountMinor
 		} else if transaction.Type == "expense" || transaction.Type == "transfer_out" {
 			balances[transaction.AccountID] -= transaction.AmountMinor

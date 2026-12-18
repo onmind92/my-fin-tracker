@@ -68,7 +68,36 @@ func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnl
 		}
 		transactions = append(transactions, calculation.LedgerTransaction{AccountID: fromID, Type: "transfer_out", AmountMinor: amount, OccurredAt: occurred}, calculation.LedgerTransaction{AccountID: toID, Type: "transfer_in", AmountMinor: amount, OccurredAt: occurred})
 	}
-	return accounts, transactions, transferRows.Err()
+	if err = transferRows.Err(); err != nil {
+		return nil, nil, err
+	}
+	transferRows.Close()
+	if activeAccountsOnly {
+		assets, err := s.ListAssets(ctx, userID)
+		if err != nil {
+			return nil, nil, err
+		}
+		// Revaluations move net worth without creating income, spending or cash transfers.
+		for _, a := range assets {
+			var previous int64
+			started := false
+			for _, v := range a.History {
+				var current int64
+				if v.Included {
+					current = v.Value
+				}
+				if !started && v.Included {
+					accounts = append(accounts, calculation.LedgerAccount{ID: a.ID, CreatedAt: v.RecordedAt, IsAsset: true})
+					started = true
+				}
+				if current != previous {
+					transactions = append(transactions, calculation.LedgerTransaction{AccountID: a.ID, Type: "valuation", AmountMinor: current - previous, OccurredAt: v.RecordedAt})
+				}
+				previous = current
+			}
+		}
+	}
+	return accounts, transactions, nil
 }
 
 func (s *Store) NetWorthHistory(ctx context.Context, userID, rangeName string, now time.Time) ([]domain.NetWorthPoint, error) {
@@ -145,6 +174,9 @@ func forecastFromLedger(accounts []calculation.LedgerAccount, transactions []cal
 	currentMonth := monthStart(now)
 	earliest := currentMonth
 	for _, account := range accounts {
+		if account.IsAsset {
+			continue
+		}
 		candidate := monthStart(account.CreatedAt.In(now.Location()))
 		if account.CreatedAt.After(candidate) {
 			candidate = candidate.AddDate(0, 1, 0)

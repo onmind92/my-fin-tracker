@@ -214,13 +214,14 @@ type ForecastSummary struct {
 }
 
 type Dashboard struct {
-	NetWorthMinor      int64           `json:"net_worth_minor"`
-	Currency           string          `json:"currency"`
-	Accounts           []Account       `json:"accounts"`
-	Month              MonthSummary    `json:"month"`
-	RecentTransactions []Transaction   `json:"recent_transactions"`
-	NetWorthChange     NetWorthChange  `json:"net_worth_change"`
-	ActiveGoals        []Goal          `json:"active_goals"`
-	Forecast           ForecastSummary `json:"forecast"`
-	BudgetPreview      []Budget        `json:"budget_preview"`
+	IncludedAssetsMinor int64           `json:"included_assets_minor"`
+	NetWorthMinor       int64           `json:"net_worth_minor"`
+	Currency            string          `json:"currency"`
+	Accounts            []Account       `json:"accounts"`
+	Month               MonthSummary    `json:"month"`
+	RecentTransactions  []Transaction   `json:"recent_transactions"`
+	NetWorthChange      NetWorthChange  `json:"net_worth_change"`
+	ActiveGoals         []Goal          `json:"active_goals"`
+	Forecast            ForecastSummary `json:"forecast"`
+	BudgetPreview       []Budget        `json:"budget_preview"`
 }

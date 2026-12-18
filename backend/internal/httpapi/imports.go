@@ -76,10 +76,16 @@ func (m *importSessions) remove(token string) {
 }
 
 type csvPreviewRequest struct {
-	Token   string             `json:"token"`
-	Mapping importdata.Mapping `json:"mapping"`
+	Token       string             `json:"token"`
+	Mapping     importdata.Mapping `json:"mapping"`
+	Corrections map[int]struct {
+		Type       string `json:"type"`
+		CategoryID string `json:"category_id"`
+	} `json:"corrections"`
 }
 type csvRowPreview struct {
+	CategoryID  *string   `json:"category_id,omitempty"`
+	Resolved    string    `json:"resolved"`
 	Index       int       `json:"index"`
 	Date        time.Time `json:"date"`
 	Type        string    `json:"type"`
@@ -114,6 +120,17 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 		session.Timezone = currentAuth(r).User.Timezone
 		session.Rows = make(map[int]store.ImportTransaction)
 		seen := map[int]bool{}
+		type fingerprint struct {
+			When              int64
+			Amount            int64
+			Kind, Description string
+		}
+		fingerprints := map[fingerprint]bool{}
+		categories, err := s.store.ListCategories(r.Context(), userID(r))
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
 		account, accountErr := s.store.GetAccount(r.Context(), userID(r), request.Mapping.AccountID)
 		if accountErr != nil || !account.IsActive {
 			issues = append(issues, "selected account is invalid or inactive")
@@ -121,33 +138,77 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 		for _, item := range parsed {
 			seen[item.Index] = true
 			description := item.Description
-			categoryID, resolveErr := s.store.ResolveImportCategory(r.Context(), userID(r), item.Category, item.Type)
+			var categoryID *string
+			resolved := ""
+			for _, c := range categories {
+				if c.Type == item.Type && strings.EqualFold(c.Name, item.Category) {
+					categoryID = &c.ID
+					resolved = c.Name
+					break
+				}
+			}
+			if categoryID == nil {
+				alias := importdata.CategoryAlias(item.Category)
+				for _, c := range categories {
+					if c.Type == item.Type && c.UserID == nil && c.Name == alias {
+						categoryID = &c.ID
+						resolved = c.Name
+						break
+					}
+				}
+			}
+			correction, edited := request.Corrections[item.Index]
+			if edited {
+				if correction.Type != "income" && correction.Type != "expense" {
+					s.fail(w, r, store.ValidationError{Message: "invalid correction type"})
+					return
+				}
+				item.Type = correction.Type
+				categoryID, resolved = nil, ""
+				if correction.CategoryID != "" {
+					for _, c := range categories {
+						if c.ID == correction.CategoryID && c.Type == item.Type {
+							categoryID, resolved = &c.ID, c.Name
+							break
+						}
+					}
+					if categoryID == nil {
+						s.fail(w, r, store.ValidationError{Message: "invalid correction category"})
+						return
+					}
+				}
+			}
 			status := "new"
+			if !edited && (item.Review || (item.Category != "" && categoryID == nil)) {
+				status = "review"
+			}
 			if accountErr != nil || !account.IsActive {
 				status = "invalid"
-			}
-			if resolveErr != nil {
-				status = "invalid"
-				issues = append(issues, resolveErr.Error())
 			}
 			input := store.ImportTransaction{SourceIndex: item.Index, AccountID: request.Mapping.AccountID, CategoryID: categoryID, Type: item.Type, AmountMinor: item.AmountMinor, OccurredAt: item.Date}
 			if description != "" {
 				input.Description = &description
 			}
-			if status == "new" {
+			if status != "invalid" {
 				duplicate, duplicateErr := s.store.IsPossibleDuplicate(r.Context(), userID(r), input)
 				if duplicateErr != nil {
 					s.fail(w, r, duplicateErr)
 					return
 				}
-				if duplicate {
+				key := fingerprint{item.Date.UnixMicro(), item.AmountMinor, item.Type, description}
+				if duplicate || fingerprints[key] {
 					status = "possible_duplicate"
 				}
-			}
-			if status != "invalid" {
+				fingerprints[key] = true
 				session.Rows[item.Index] = input
 			}
-			preview = append(preview, csvRowPreview{Index: item.Index, Date: item.Date, Type: item.Type, AmountMinor: item.AmountMinor, Description: item.Description, Category: item.Category, Status: status})
+			preview = append(preview, csvRowPreview{CategoryID: categoryID, Resolved: resolved, Index: item.Index, Date: item.Date, Type: item.Type, AmountMinor: item.AmountMinor, Description: item.Description, Category: item.Category, Status: status})
+		}
+		for index := range request.Corrections {
+			if !seen[index] {
+				s.fail(w, r, store.ValidationError{Message: "invalid correction index"})
+				return
+			}
 		}
 		for index := range rows {
 			if !seen[index] {
@@ -174,7 +235,7 @@ func (s *Server) csvPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := s.imports.put(importSession{UserID: userID(r), Kind: "csv", UploadID: uuid.NewString(), CSV: data})
-	writeJSON(w, http.StatusOK, map[string]any{"token": token, "headers": headers, "rows": importdata.PreviewRows(rows, 10), "expires_in_seconds": 900})
+	writeJSON(w, http.StatusOK, map[string]any{"token": token, "headers": headers, "mapping": importdata.Guess(headers), "rows": importdata.PreviewRows(rows, 10), "expires_in_seconds": 900})
 }
 func (s *Server) csvConfirm(w http.ResponseWriter, r *http.Request) {
 	var request struct {
@@ -235,7 +296,7 @@ func (s *Server) restorePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := s.imports.put(importSession{UserID: userID(r), Kind: "restore", Archive: &archive})
-	writeJSON(w, http.StatusOK, map[string]any{"token": token, "archive_id": archive.ArchiveID, "already_imported": s.store.RestoreImported(r.Context(), userID(r), archive.ArchiveID), "counts": map[string]int{"accounts": len(archive.Data.Accounts), "transactions": len(archive.Data.Transactions), "transfers": len(archive.Data.Transfers), "goals": len(archive.Data.Goals), "templates": len(archive.Data.TransactionTemplates), "recurring": len(archive.Data.RecurringTransactions), "budgets": len(archive.Data.Budgets)}})
+	writeJSON(w, http.StatusOK, map[string]any{"token": token, "archive_id": archive.ArchiveID, "already_imported": s.store.RestoreImported(r.Context(), userID(r), archive.ArchiveID), "counts": map[string]int{"assets": len(archive.Data.Assets), "accounts": len(archive.Data.Accounts), "transactions": len(archive.Data.Transactions), "transfers": len(archive.Data.Transfers), "goals": len(archive.Data.Goals), "templates": len(archive.Data.TransactionTemplates), "recurring": len(archive.Data.RecurringTransactions), "budgets": len(archive.Data.Budgets)}})
 }
 func (s *Server) restoreConfirm(w http.ResponseWriter, r *http.Request) {
 	var request struct {

@@ -84,6 +84,8 @@ The Workbox-specific glob override updates a build dependency outside the upstre
 
 ## Backup and recovery
 
+Migration `000011_assets` adds assets and valuation history. Back up PostgreSQL before upgrading. For an application rollback, leave these additive tables intact. Running the down migration deletes the asset history.
+
 Application export is a user-level archive. Use PostgreSQL tools for full database recovery. Set `DATABASE_URL` and `BACKUP_FILE` in a trusted environment, then run `make db-backup`. It uses `pg_dump` in custom format. Keep backups private and outside version control.
 
 **Destructive restore.** Set `RESTORE_DATABASE_URL` to a separate disposable target and verify its identity before running `make db-restore` with the same `BACKUP_FILE`. It runs `pg_restore --clean --if-exists --exit-on-error`, which drops matching target objects. Check migration state, login and balances on the restored copy before planning any cutover. Schedule recovery drills and managed backups separately.

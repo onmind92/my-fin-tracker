@@ -42,6 +42,19 @@ func validateArchive(ctx context.Context, db archiveReader, d exportdata.Data) e
 		ids[id] = true
 		return true
 	}
+	now := time.Now()
+	for _, asset := range d.Assets {
+		if !register(asset.ID, asset.UserID) || len(asset.History) == 0 {
+			return invalid
+		}
+		var last time.Time
+		for _, v := range asset.History {
+			if !validAsset(asset.Name, v.AssetAmounts) || !v.RecordedAt.After(last) || v.RecordedAt.After(now) || v.RecordedAt.Year() < 1970 || v.RecordedAt.Nanosecond()%1000 != 0 {
+				return invalid
+			}
+			last = v.RecordedAt
+		}
+	}
 	accounts := map[string]bool{}
 	for _, a := range d.Accounts {
 		if !register(a.ID, a.UserID) || validateAccount(a.Name, a.Type, a.Currency) != nil {

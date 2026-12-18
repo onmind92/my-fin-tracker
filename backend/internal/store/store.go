@@ -352,6 +352,12 @@ func (s *Store) Dashboard(ctx context.Context, userID string, now time.Time) (do
 	if err != nil {
 		return result, err
 	}
+	for _, entry := range ledgerTransactions {
+		if entry.Type == "valuation" && !entry.OccurredAt.After(now) {
+			result.IncludedAssetsMinor += entry.AmountMinor
+		}
+	}
+	result.NetWorthMinor += result.IncludedAssetsMinor
 	monthBase := calculation.NetWorthAt(ledgerAccounts, ledgerTransactions, monthStart(now).Add(-time.Nanosecond))
 	result.NetWorthChange.AmountMinor = result.NetWorthMinor - monthBase
 	if monthBase != 0 {

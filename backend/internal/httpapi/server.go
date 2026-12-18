@@ -67,6 +67,11 @@ func New(st *store.Store, authService *auth.Service, log *slog.Logger, origin st
 			r.Patch("/budgets/{id}", s.updateBudget)
 			r.Delete("/budgets/{id}", s.deleteBudget)
 			r.Get("/categories", s.listCategories)
+			r.Post("/categories", s.saveCategory)
+			r.Put("/categories/{id}", s.saveCategory)
+			r.Get("/assets", s.listAssets)
+			r.Post("/assets", s.saveAsset)
+			r.Put("/assets/{id}", s.saveAsset)
 			r.Get("/dashboard", s.dashboard)
 			r.Get("/goals", s.listGoals)
 			r.Post("/goals", s.createGoal)
@@ -107,7 +112,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		}
 		w.Header().Add("Vary", "Origin")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token")
-		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
 		w.Header().Set("Access-Control-Allow-Credentials", "true")
 		w.Header().Set("Access-Control-Expose-Headers", "X-Request-ID, Content-Disposition")
 		if r.Method == http.MethodOptions {

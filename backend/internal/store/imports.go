@@ -22,20 +22,6 @@ type ImportTransaction struct {
 	OccurredAt  time.Time
 }
 
-func (s *Store) ResolveImportCategory(ctx context.Context, userID, name, kind string) (*string, error) {
-	if name == "" {
-		return nil, nil
-	}
-	var id string
-	err := s.db.QueryRow(ctx, `SELECT id FROM categories WHERE lower(name)=lower($1) AND type=$2 AND (user_id IS NULL OR user_id=$3) ORDER BY user_id NULLS LAST LIMIT 1`, name, kind, userID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ValidationError{"category not found: " + name}
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &id, nil
-}
 func (s *Store) IsPossibleDuplicate(ctx context.Context, userID string, in ImportTransaction) (bool, error) {
 	var exists bool
 	description := ""

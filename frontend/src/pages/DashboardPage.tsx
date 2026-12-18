@@ -36,7 +36,7 @@ export function DashboardPage({
           className="bg-forest text-white"
           label={t('Общий капитал')}
           value={money(data.net_worth_minor)}
-          subtitle={changeText}
+          subtitle={data.included_assets_minor ? changeText + ' · ' + t('Активы') + ' ' + money(data.included_assets_minor) : changeText}
           icon={<Landmark size={19} />}
         />
         <Metric

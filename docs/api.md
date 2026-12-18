@@ -55,6 +55,11 @@ Only registration and login are public under this prefix. Send the HttpOnly `fin
 | PATCH | `/budgets/{id}` | 200 | Replace budget details |
 | DELETE | `/budgets/{id}` | 204 | Disable budget |
 | GET | `/categories` | 200 | List available categories |
+| POST | `/categories` | 200 | Create a private category |
+| PUT | `/categories/{id}` | 200 | Edit a private category's name and icon |
+| GET | `/assets` | 200 | List personal assets with chronological valuation histories |
+| POST | `/assets` | 200 | Create an asset and its first valuation |
+| PUT | `/assets/{id}` | 200 | Append a valuation and update the name |
 | GET | `/dashboard` | 200 | Read totals, previews and forecast |
 | GET | `/goals` | 200 | Filter goals by status |
 | POST | `/goals` | 201 | Create goal |
@@ -112,12 +117,26 @@ The synthetic response adds `forest_threshold`, and each selected example includ
 
 PATCH `/analytics/anomalies/{id}` accepts JSON such as `{"source":"demo","version":"replay-v1","verdict":"expected"}`. Copy the version from the selected alert. Use `expected` for a false alarm, `unusual` for a confirmed deviation or `pending` to undo. A successful write returns 204. Invalid input returns 422, unavailable alerts return 404 and stale versions of still-flagged purchases return 409. Refresh the list after conflicts. Concurrent decisions on the same version use the last successful write.
 
+## Assets and private categories
+
+Asset creation and revision accept `name`, `invested_minor`, `value_minor`, `payouts_minor`, `fees_minor`, `included` and `archived`. Money fields are cumulative, nonnegative amounts in kopecks, capped at 100 trillion kopecks per field. PUT requires the latest `recorded_at` as `previous`. A stale revision yields 409. Each successful write returns the asset ID and appends a server-timestamped valuation. GET returns chronological `history`. Editing the name updates the label for the whole series.
+
+Profit equals current value plus cumulative distributions minus invested capital and fees. Enter gross amounts and count each fee once. Simple lifetime return divides profit by invested capital. With zero invested capital the UI displays a dash. For example, 100 RUB invested, 120 RUB current value, 3 RUB paid out and 1 RUB in fees yield 22 RUB profit and a 22% return. This measure ignores cash flow timing. Portfolio return uses aggregate amounts across unarchived assets.
+
+Inclusion defaults to off. Enable it only when the account ledger excludes that value. A valuation affects net worth from its timestamp until the next valuation. Exclusion or archiving removes that value going forward. The dashboard exposes `included_assets_minor`. Linked account goals retain their own balance. Valuations create no account postings and leave income, spending and the cash flow average unchanged. The forecast starts from the updated net worth. JSON archives include valuation history and retain compatibility with earlier files that omit assets.
+
+Category writes accept `name`, `icon` and `type` (income or expense) and return an ID. Only the owner can edit the name and icon. The direction is fixed so previous transactions and budgets retain their meaning. Shared defaults stay read-only.
+
 ## Files and retries
 
-1. POST raw CSV bytes as `text/csv` to `/import/csv/preview`. The response includes headers, sample rows and a token valid for 15 minutes. Uploads accept up to 10 MiB. The parser supports comma and semicolon separators, a UTF-8 BOM and signed amounts.
-2. POST JSON to the same route with `token` and `mapping`. Map `date_column`, `amount_column`, `type_column`, `description_column` and `category_column` to column names and set `account_id`. Inspect `rows` and `issues`. A possible duplicate is a warning based on the owner, account, timestamp, direction, amount and description. Review it before selection.
+1. POST raw CSV bytes as `text/csv` to `/import/csv/preview`. The response includes headers, suggested mapping, sample rows and a token valid for 15 minutes. Uploads accept up to 10 MiB. Input may use UTF-8 with an optional BOM or Windows-1251, with comma, semicolon or tab delimiters. The header detector examines the first 40 lines.
+2. POST JSON to the same route with `token` and `mapping`. Select `account_id`, `date_column` and either `amount_column` or separate `debit_column` and `credit_column`. Additional fields include `type_column`, `description_column`, `category_column`, `currency_column` and `status_column`. Verify the mapping against one RUB account. Prefer the settled account amount over a foreign purchase amount. Absent currency and status columns mean the user must ensure all rows are settled RUB entries. Dates without offsets use the account owner's time zone. Numeric day-first dates use day/month/year. A standard date/amount CSV uses positive income and negative expense. Inspect `rows`, `issues` and totals.
 3. POST the latest `token`, identical `mapping` and selected `row_indexes` from the preview to `/import/csv/confirm`. Each analysis replaces the token within the original time limit. Reanalyze after changes to columns, account or time zone. An identical retry returns the committed count. A different selection on that upload conflicts. A new upload can intentionally repeat values.
 4. For restore, POST the raw exported JSON archive (up to 10 MiB) to `/restore/json/preview`. Check `counts` and `already_imported`. POST `{"token":"..."}` to `/restore/json/confirm`. This merges records, remaps private IDs and preserves existing data. The same archive ID conflicts on repeat. Passwords and sessions are excluded from exports.
+
+The UI selects only new rows. Unresolved categories, suspected transfers and ambiguous positive bank amounts require review. Exact duplicates in the ledger or earlier rows of the file match on account, timestamp, direction, amount and description. Invalid rows cannot be selected. To correct a valid row, repeat step 2 with the full map of zero-based corrections, for example `"corrections":{"2":{"type":"expense","category_id":""}}`. The API validates category access and direction, rechecks duplicates and stores the revised preview. Clearing a category imports the row uncategorized. Record internal transfers separately to avoid inflating income and expenses.
+
+Tests use invented layouts for VTB, T-Bank, Alfa and Sber. Bank exports vary. These fixtures provide regression coverage for common columns without certifying any bank's current format. Compare totals with the statement before committing. PDF and XLSX require conversion to CSV first. Use a trusted connection. Plain HTTP leaves the upload and session exposed to interception.
 
 Preview data lives in one API process. Route confirmation to that process and start a fresh preview after expiry or restart. Treat exports as private files.
 
