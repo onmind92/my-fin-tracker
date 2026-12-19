@@ -79,6 +79,7 @@ func New(st *store.Store, authService *auth.Service, log *slog.Logger, origin st
 			r.Patch("/goals/{id}", s.updateGoal)
 			r.Delete("/goals/{id}", s.archiveGoal)
 			r.Get("/analytics/net-worth", s.netWorthHistory)
+			r.Get("/analytics/capital", s.capital)
 			r.Get("/analytics/cash-flow", s.cashFlow)
 			r.Get("/analytics/expenses-by-category", s.expensesByCategory)
 			r.Get("/analytics/forecast", s.forecast)

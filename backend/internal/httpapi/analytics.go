@@ -88,6 +88,23 @@ func (s *Server) netWorthHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, items)
 }
 
+func (s *Server) capital(w http.ResponseWriter, r *http.Request) {
+	period := r.URL.Query().Get("range")
+	if period == "" {
+		period = "1m"
+	}
+	if !validRange(period) {
+		s.fail(w, r, store.ValidationError{Message: "range must be 1m, 3m, 6m, 1y or all"})
+		return
+	}
+	report, err := s.store.Capital(r.Context(), userID(r), period, userNow(r))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, report)
+}
+
 func (s *Server) cashFlow(w http.ResponseWriter, r *http.Request) {
 	from, to, err := rangeDates(r, userNow(r))
 	if err != nil {

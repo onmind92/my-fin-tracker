@@ -67,6 +67,7 @@ Only registration and login are public under this prefix. Send the HttpOnly `fin
 | PATCH | `/goals/{id}` | 200 | Edit goal |
 | DELETE | `/goals/{id}` | 204 | Archive goal |
 | GET | `/analytics/net-worth` | 200 | Read total balance series |
+| GET | `/analytics/capital` | 200 | Read allocation, changes, records and cash reserves |
 | GET | `/analytics/cash-flow` | 200 | Read income and expenses |
 | GET | `/analytics/expenses-by-category` | 200 | Group spending by category |
 | GET | `/analytics/forecast` | 200 | Project balances from closed months |
@@ -112,6 +113,15 @@ Account history, net worth, cash flow and category totals accept `range=1m`, `3m
 GET `/analytics/net-worth?range=6m&daily=1` returns daily `points` and a list of `parts`. Each part includes its current name, an asset flag and dated balance changes in kopecks. Find the last change on or before the selected date. Omit an archived asset, display an excluded one separately and include the remaining values in the total. Past dates use the owner's local closing balance. Today stops at request time. Without `daily=1` the endpoint retains the sampled series for existing clients.
 
 The daily view uses currently active accounts. A backdated transaction or transfer can predate account creation. In that case the opening balance is applied just before the earliest known posting. Verify opening balances before importing older statements. This is a reconstruction from the current ledger and may differ from the legacy series before account creation. Account activation and renaming history are unavailable.
+
+## Capital
+
+`GET /analytics/capital?range=1m` uses the daily ledger, the authenticated owner's time zone and currently active accounts. The default is the current calendar month. Ranges `3m`, `6m` and `1y` include the current partial month and the preceding 2, 5 or 11 months. `all` begins with the first known entry. The response includes the actual `from` and `to` dates. All amounts are integer kopecks.
+
+- The change from `opening_minor` (before the first selected day) to `total_minor` equals savings, contributions, revaluation and adjustments. Savings are income less expenses. For successive included valuations, contributions are the change in cumulative invested principal and revaluation is the remaining change in value. Payouts and fees affect account balances only if posted. Adding or removing assets, account opening balances and transfers across the active account boundary appear in adjustments. Transfers between active accounts cancel.
+- Each entry in `parts` compares the actual opening and closing values. Missing observations are null. Excluded assets appear for reference. Allocation percentages use only positive included amounts. Negative balances still reduce net worth.
+- `peak` is the earliest highest daily balance. `best_month` holds the greatest change between consecutive completed month ends. Both records cover all history and include scope changes. A missing record is null.
+- `liquid_minor` sums card, cash and savings balances. `expenses_minor` covers the last `months` complete calendar months with account history, up to three. The reserve estimate divides nonnegative liquid funds by average recorded monthly expenses. A missing history or zero denominator yields no estimate. Missing transactions can overstate coverage.
 
 ## Expense review
 

@@ -91,6 +91,19 @@ test('the demo reconciles six closed months and ignores an older range response'
   await expect(page.getByText('Everyday')).toBeVisible()
   await page.getByRole('button', { name: 'Обзор', exact: true }).click()
   await expect(page.getByText(/94\s000,00/)).toBeVisible()
+  await button(page, 'Капитал').click()
+  await expect(page.getByText('1,9 мес')).toBeVisible()
+  await expect(page.getByText('Лучший месяц').locator('..')).toContainText(/14\s000,00/)
+  await expect(page.getByText('Изменение за период').locator('..')).toContainText(/3\s000,00/)
+  await button(page, '3 месяца').click()
+  await expect(page.getByText('Изменение за период').locator('..')).toContainText(/24\s000,00/)
+  if (process.env.CAPTURE_CAPITAL_DESKTOP) {
+    await page.setViewportSize({ width: 1440, height: 1140 })
+    await page.screenshot({ path: process.env.CAPTURE_CAPITAL_DESKTOP, fullPage: true })
+  }
+  await button(page, 'EN').click()
+  await expect(page.getByRole('heading', { name: 'Cash reserve' })).toBeVisible()
+  await expect(page.getByText('1.9 mo')).toBeVisible()
 })
 
 test('English UI persists through login and reload without changing the ledger', async ({ page }) => {

@@ -3,6 +3,7 @@ import { t } from './lib/language'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   Menu,
+  ChartPie,
   Tags,
   TrendingUp,
   BarChart3,
@@ -55,8 +56,10 @@ const BudgetsPage = lazy(() => import('./pages/BudgetsPage'))
 const DataPage = lazy(() => import('./pages/DataPage'))
 const AnomaliesPage = lazy(() => import('./pages/AnomaliesPage'))
 const AssetsPage = lazy(() => import('./pages/AssetsPage'))
+const CapitalPage = lazy(() => import('./pages/CapitalPage'))
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'))
 type Page =
+  | 'capital'
   | 'assets'
   | 'categories'
   | 'anomalies'
@@ -286,6 +289,7 @@ export function SessionWorkspace({
   }
 
   const titles: Record<Page, [string, string]> = {
+    capital: [t('Капитал'), t('Структура, динамика и запас средств')],
     assets: [t('Активы'), t('Стоимость и доходность портфеля')],
     categories: [t('Категории'), t('Доходы и расходы')],
     anomalies: [t('Анализ расходов'), t('Проверяйте необычные покупки и отмечайте ожидаемые расходы')],
@@ -302,6 +306,7 @@ export function SessionWorkspace({
 
   const links = [
     ['dashboard', LayoutDashboard],
+    ['capital', ChartPie],
     ['transactions', List],
     ['accounts', WalletCards],
     ['assets', TrendingUp],
@@ -405,7 +410,7 @@ export function SessionWorkspace({
             </div>
             <div className="flex items-center gap-1 sm:gap-3">
               <LanguageSwitch />
-              {!['analytics', 'anomalies', 'settings', 'budgets', 'data', 'assets', 'categories'].includes(
+              {!['capital', 'analytics', 'anomalies', 'settings', 'budgets', 'data', 'assets', 'categories'].includes(
                 page,
               ) && (
                 <button
@@ -461,6 +466,8 @@ export function SessionWorkspace({
                   onAddAccount={() => setAccountOpen(true)}
                   onOpenAnalytics={() => setPage('analytics')}
                 />
+              ) : page === 'capital' ? (
+                <CapitalPage history={netWorthHistory} onAccounts={() => setPage('accounts')} onAssets={() => setPage('assets')} />
               ) : page === 'assets' ? (
                 <AssetsPage onChanged={load} />
               ) : page === 'categories' ? (

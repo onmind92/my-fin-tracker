@@ -14,9 +14,10 @@ type WorthHistory struct {
 }
 
 type WorthPart struct {
-	Name    string        `json:"name"`
-	Asset   bool          `json:"asset"`
-	Changes []WorthChange `json:"changes"`
+	AccountType string        `json:"-"`
+	Name        string        `json:"name"`
+	Asset       bool          `json:"asset"`
+	Changes     []WorthChange `json:"changes"`
 }
 
 type WorthChange struct {
@@ -45,7 +46,7 @@ func DailyWorth(accounts []LedgerAccount, transactions []LedgerTransaction, peri
 	h := WorthHistory{Points: []domain.NetWorthPoint{}, Parts: []WorthPart{}}
 	totals := map[string]int64{}
 	for _, a := range accounts {
-		part := WorthPart{Name: a.Name, Asset: a.IsAsset}
+		part := WorthPart{Name: a.Name, Asset: a.IsAsset, AccountType: a.AccountType}
 		if a.IsAsset {
 			// Asset history is ordered by recorded_at. Last valuation of a day wins.
 			for _, v := range a.Valuations {
