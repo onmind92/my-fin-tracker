@@ -8,6 +8,7 @@ import (
 )
 
 type LedgerAccount struct {
+	AccountType         string
 	Name                string
 	Valuations          []domain.Valuation
 	IsAsset             bool

@@ -108,6 +108,28 @@ export interface WorthPart {
   changes: { date: string; value_minor: number; excluded?: boolean; archived?: boolean }[]
 }
 export interface WorthHistory { points: NetWorthPoint[]; parts: WorthPart[] }
+export interface CapitalReport {
+  from: string
+  to: string
+  opening_minor: number
+  total_minor: number
+  savings_minor: number
+  contributions_minor: number
+  revaluation_minor: number
+  adjustments_minor: number
+  liquid_minor: number
+  expenses_minor: number
+  months: number
+  peak: NetWorthPoint | null
+  best_month: NetWorthPoint | null
+  parts: {
+    name: string
+    asset: boolean
+    start_minor: number | null
+    end_minor: number | null
+    excluded: boolean
+  }[]
+}
 export interface CashFlowPoint { period: string; income_minor: number; expense_minor: number; cash_flow_minor: number }
 export interface CategoryExpense { category_id?: string; category_name: string; amount_minor: number; share_percent: number }
 export interface ForecastPoint { months_from_now: number; date: string; net_worth_minor: number }

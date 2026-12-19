@@ -9,7 +9,7 @@ import (
 )
 
 func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnly bool) ([]calculation.LedgerAccount, []calculation.LedgerTransaction, error) {
-	accountQuery := `SELECT id,opening_balance_minor,created_at,name FROM accounts WHERE user_id=$1`
+	accountQuery := `SELECT id,opening_balance_minor,created_at,name,type FROM accounts WHERE user_id=$1`
 	if activeAccountsOnly {
 		accountQuery += ` AND is_active=true`
 	}
@@ -20,7 +20,7 @@ func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnl
 	accounts := make([]calculation.LedgerAccount, 0)
 	for rows.Next() {
 		var item calculation.LedgerAccount
-		if err := rows.Scan(&item.ID, &item.OpeningBalanceMinor, &item.CreatedAt, &item.Name); err != nil {
+		if err := rows.Scan(&item.ID, &item.OpeningBalanceMinor, &item.CreatedAt, &item.Name, &item.AccountType); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}
@@ -94,6 +94,14 @@ func (s *Store) loadLedger(ctx context.Context, userID string, activeAccountsOnl
 		}
 	}
 	return accounts, transactions, nil
+}
+
+func (s *Store) Capital(ctx context.Context, userID, period string, now time.Time) (calculation.CapitalReport, error) {
+	accounts, transactions, err := s.loadLedger(ctx, userID, true)
+	if err != nil {
+		return calculation.CapitalReport{}, err
+	}
+	return calculation.Capital(accounts, transactions, period, now), nil
 }
 
 func (s *Store) DailyWorth(ctx context.Context, userID, rangeName string, now time.Time) (calculation.WorthHistory, error) {

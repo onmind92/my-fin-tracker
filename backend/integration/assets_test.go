@@ -76,6 +76,10 @@ func TestAssetHistoryAndPrivateCategories(t *testing.T) {
 	if err != nil || len(foreign.Parts) != 0 || len(foreign.Points) != 0 {
 		t.Fatal("daily history leaked", err)
 	}
+	report, err := s.Capital(ctx, u, "1m", at)
+	if err != nil || report.Total != after.NetWorthMinor || report.Adjustments != 12000 || report.Liquid != before.NetWorthMinor || report.Revaluation != 0 {
+		t.Fatal(report, err)
+	}
 	archive, err := s.Export(ctx, f.owner, at)
 	if err != nil {
 		t.Fatal(err)
